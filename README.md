@@ -1,1 +1,2 @@
-# SneezeSDK_C
+# SneezeC
+Sneeze C Api

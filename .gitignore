@@ -1,0 +1,7 @@
+# Build output
+build/
+*.wasm
+
+# Object / archive artifacts
+*.o
+*.a
