@@ -24,8 +24,6 @@ void Instance_Open (HFABRIC twFabricIx)
    HNODE      qwNode;
 
    Console_Log (twFabricIx, "hello from wasm");
-   Console_Log (twFabricIx, Container_Name (twFabricIx));
-   Console_Log (twFabricIx, Location_Host (twFabricIx));
 
    MapObject_Name      (pRoot, "Stool");
    MapObject_Reference (pRoot, "assets/Stool.glb");

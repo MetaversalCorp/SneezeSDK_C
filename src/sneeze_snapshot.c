@@ -165,14 +165,16 @@ static char* Substr (const char* sText, size_t nStart, size_t nLength)
 
 static char* Concat2 (const char* sA, const char* sB)
 {
-   size_t nA      = strlen (sA);
-   size_t nB      = strlen (sB);
-   char*  sResult = (char*) malloc (nA + nB + 1);
+   const char* sSafeA = Safe (sA);
+   const char* sSafeB = Safe (sB);
+   size_t      nA     = strlen (sSafeA);
+   size_t      nB     = strlen (sSafeB);
+   char*       sResult = (char*) malloc (nA + nB + 1);
 
    if (sResult != NULL)
    {
-      memcpy (sResult,      sA, nA);
-      memcpy (sResult + nA, sB, nB + 1);
+      memcpy (sResult,      sSafeA, nA);
+      memcpy (sResult + nA, sSafeB, nB + 1);
    }
 
    return sResult;
@@ -180,16 +182,19 @@ static char* Concat2 (const char* sA, const char* sB)
 
 static char* Concat3 (const char* sA, const char* sB, const char* sC)
 {
-   size_t nA      = strlen (sA);
-   size_t nB      = strlen (sB);
-   size_t nC      = strlen (sC);
-   char*  sResult = (char*) malloc (nA + nB + nC + 1);
+   const char* sSafeA = Safe (sA);
+   const char* sSafeB = Safe (sB);
+   const char* sSafeC = Safe (sC);
+   size_t      nA     = strlen (sSafeA);
+   size_t      nB     = strlen (sSafeB);
+   size_t      nC     = strlen (sSafeC);
+   char*       sResult = (char*) malloc (nA + nB + nC + 1);
 
    if (sResult != NULL)
    {
-      memcpy (sResult,           sA, nA);
-      memcpy (sResult + nA,      sB, nB);
-      memcpy (sResult + nA + nB, sC, nC + 1);
+      memcpy (sResult,           sSafeA, nA);
+      memcpy (sResult + nA,      sSafeB, nB);
+      memcpy (sResult + nA + nB, sSafeC, nC + 1);
    }
 
    return sResult;
@@ -198,6 +203,46 @@ static char* Concat3 (const char* sA, const char* sB, const char* sC)
 static char* Member_String (const SNEEZE_JSON* pObject, const char* sKey)
 {
    return Dup_String (Json_As_String (Json_Member (pObject, sKey)));
+}
+
+static size_t Linear_Memory_Size (void)
+{
+   return ((size_t) __builtin_wasm_memory_size (0)) * 65536u;
+}
+
+// Copy the Open snapshot out of guest linear memory. Returns false if the range
+// is invalid (would trap on memcpy) or allocation fails.
+static bool Snapshot_Copy (int32_t nOffset, int32_t nSize, char** psText)
+{
+   bool  bResult = false;
+   char* sText   = NULL;
+
+   if (psText != NULL)
+   {
+      if (nSize > 0)
+      {
+         if ((nOffset >= 0)  &&  ((size_t) nOffset + (size_t) nSize <= Linear_Memory_Size ()))
+         {
+            sText = (char*) malloc ((size_t) nSize + 1);
+
+            if (sText != NULL)
+            {
+               memcpy (sText, (const void*) (uintptr_t) (uint32_t) nOffset, (size_t) nSize);
+               sText[nSize] = '\0';
+               bResult      = true;
+            }
+         }
+      }
+      else
+      {
+         sText   = Dup_String ("");
+         bResult = (sText != NULL);
+      }
+
+      *psText = sText;
+   }
+
+   return bResult;
 }
 
 // ---------------------------------------------------------------------------
@@ -470,21 +515,17 @@ static void Snapshot_Free (SNEEZE_SNAPSHOT* pStore)
 
 void Snapshot_Load (int32_t nOffset, int32_t nSize)
 {
-   char* sText = NULL;
+   char*        sText  = NULL;
+   bool         bCopied = Snapshot_Copy (nOffset, nSize, &sText);
+   const char*  sParse = "{}";
 
-   if (nSize > 0)
+   if (bCopied  &&  (sText != NULL))
    {
-      sText = (char*) malloc ((size_t) nSize + 1);
-
-      if (sText != NULL)
-      {
-         memcpy (sText, (const void*) (uintptr_t) (uint32_t) nOffset, (size_t) nSize);
-         sText[nSize] = '\0';
-      }
+      sParse = sText;
    }
 
    {
-      SNEEZE_JSON*     pRoot  = Json_Parse (Safe (sText));
+      SNEEZE_JSON*     pRoot  = Json_Parse (sParse);
       SNEEZE_SNAPSHOT* pStore = Snapshot_Build (pRoot);
 
       Snapshot_Free (g_pSnapshot);

@@ -22,9 +22,29 @@
 
 #include <stdlib.h>
 #include <stdint.h>
+#include <stdbool.h>
 
 #include "sneeze.h"
 #include "sneeze_snapshot.h"
+
+// ---------------------------------------------------------------------------
+// Runtime init. Emscripten puts C runtime setup (including emmalloc) in
+// __wasm_call_ctors / _initialize. The engine uses only the ABI exports, so
+// the SDK runs the constructors once on first entry to any export.
+// ---------------------------------------------------------------------------
+
+extern void __wasm_call_ctors (void);
+
+static void Runtime_Init (void)
+{
+   static bool bReady = false;
+
+   if (!bReady)
+   {
+      bReady = true;
+      __wasm_call_ctors ();
+   }
+}
 
 // --- Lifecycle hooks: weak defaults, overridden by the module. ---
 
@@ -39,6 +59,8 @@ __attribute__ ((export_name ("Alloc")))
 int32_t Sneeze_Export_Alloc (int32_t nSize)
 {
    int32_t nOffset = 0;
+
+   Runtime_Init ();
 
    if (nSize > 0)
    {
@@ -55,6 +77,8 @@ void Sneeze_Export_Free (int32_t nOffset, int32_t nSize)
 {
    (void) nSize;
 
+   Runtime_Init ();
+
    if (nOffset != 0)
    {
       free ((void*) (uintptr_t) (uint32_t) nOffset);
@@ -67,20 +91,24 @@ int64_t Sneeze_Export_Notify (int32_t nOffset, int32_t nSize)
    (void) nOffset;
    (void) nSize;
 
+   Runtime_Init ();
+
    return 0;
 }
 
 // --- Lifecycle exports. ---
 
-__attribute__ ((export_name ("Init")))
+__attribute__ ((export_name ("Init"), noinline))
 void Sneeze_Export_Init (void)
 {
+   Runtime_Init ();
    Instance_Init ();
 }
 
 __attribute__ ((export_name ("Open")))
 void Sneeze_Export_Open (uint64_t twFabricIx, int32_t nOffset, int32_t nSize)
 {
+   Runtime_Init ();
    Snapshot_Load (nOffset, nSize);
    Instance_Open ((HFABRIC) twFabricIx);
 }
@@ -88,11 +116,13 @@ void Sneeze_Export_Open (uint64_t twFabricIx, int32_t nOffset, int32_t nSize)
 __attribute__ ((export_name ("Close")))
 void Sneeze_Export_Close (uint64_t twFabricIx)
 {
+   Runtime_Init ();
    Instance_Close ((HFABRIC) twFabricIx);
 }
 
-__attribute__ ((export_name ("Shutdown")))
+__attribute__ ((export_name ("Shutdown"), noinline))
 void Sneeze_Export_Shutdown (void)
 {
+   Runtime_Init ();
    Instance_Shutdown ();
 }

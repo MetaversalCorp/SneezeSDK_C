@@ -28,7 +28,14 @@ typedef char SNEEZE_ASSERT_MAPOBJECT_SIZE[(sizeof (SNEEZE_ABI_MAPOBJECT) == SNEE
 // HMAPOBJECT is the builder pointer as a wasm32 offset; resolve it back here.
 static PSNEEZE_ABI_MAPOBJECT MapObject_Pointer (HMAPOBJECT pObject)
 {
-   return (PSNEEZE_ABI_MAPOBJECT) (uintptr_t) pObject;
+   PSNEEZE_ABI_MAPOBJECT pResult = NULL;
+
+   if (pObject != 0)
+   {
+      pResult = (PSNEEZE_ABI_MAPOBJECT) (uintptr_t) pObject;
+   }
+
+   return pResult;
 }
 
 // dwColor packs into fColor's bits (the engine reads the bits as the color).
@@ -91,15 +98,22 @@ void MapObject_Parent (HMAPOBJECT pObject, uint16_t wClass, uint64_t twObjectIx)
 {
    PSNEEZE_ABI_MAPOBJECT pMapObject = MapObject_Pointer (pObject);
 
-   pMapObject->qwComposed_Parent = SNEEZE_OBJECTIX_COMPOSE (wClass, twObjectIx);
+   if (pMapObject != NULL)
+   {
+      pMapObject->qwComposed_Parent = SNEEZE_OBJECTIX_COMPOSE (wClass, twObjectIx);
+   }
 }
 
 void MapObject_ObjectIx (HMAPOBJECT pObject, uint64_t twObjectIx)
 {
    PSNEEZE_ABI_MAPOBJECT pMapObject = MapObject_Pointer (pObject);
-   uint16_t              wClass     = SNEEZE_OBJECTIX_CLASS (pMapObject->qwComposed_Self);
 
-   pMapObject->qwComposed_Self = SNEEZE_OBJECTIX_COMPOSE (wClass, twObjectIx);
+   if (pMapObject != NULL)
+   {
+      uint16_t wClass = SNEEZE_OBJECTIX_CLASS (pMapObject->qwComposed_Self);
+
+      pMapObject->qwComposed_Self = SNEEZE_OBJECTIX_COMPOSE (wClass, twObjectIx);
+   }
 }
 
 // --- Name / resource (UTF-16 name; UTF-8 reference URL) ---
@@ -107,39 +121,62 @@ void MapObject_ObjectIx (HMAPOBJECT pObject, uint64_t twObjectIx)
 void MapObject_Name (HMAPOBJECT pObject, const char* sName)
 {
    PSNEEZE_ABI_MAPOBJECT pMapObject = MapObject_Pointer (pObject);
-   const char*           sSafe      = (sName != NULL) ? sName : "";
-   int32_t               nIz        = 0;
 
-   memset (pMapObject->wsName, 0, sizeof (pMapObject->wsName));
-
-   // ASCII/Latin-1 widening, matching the Rust builder's `cCharacter as u16`
-   // per Unicode scalar; callers pass plain text names.
-   while ((sSafe[nIz] != '\0')  &&  (nIz < 48))
+   if (pMapObject != NULL)
    {
-      pMapObject->wsName[nIz] = (uint16_t) (uint8_t) sSafe[nIz];
-      nIz++;
+      const char* sSafe = (sName != NULL) ? sName : "";
+      int32_t     nIz   = 0;
+
+      memset (pMapObject->wsName, 0, sizeof (pMapObject->wsName));
+
+      while ((sSafe[nIz] != '\0')  &&  (nIz < 48))
+      {
+         pMapObject->wsName[nIz] = (uint16_t) (uint8_t) sSafe[nIz];
+         nIz++;
+      }
    }
 }
 
 void MapObject_Reference (HMAPOBJECT pObject, const char* sReference)
 {
    PSNEEZE_ABI_MAPOBJECT pMapObject = MapObject_Pointer (pObject);
-   const char*           sSafe      = (sReference != NULL) ? sReference : "";
-   size_t                nLength    = strlen (sSafe);
 
-   if (nLength > 127)
+   if (pMapObject != NULL)
    {
-      nLength = 127;
-   }
+      const char* sSafe   = (sReference != NULL) ? sReference : "";
+      size_t      nLength = strlen (sSafe);
 
-   memset (pMapObject->sReference, 0, sizeof (pMapObject->sReference));
-   memcpy (pMapObject->sReference, sSafe, nLength);
+      if (nLength > 127)
+      {
+         nLength = 127;
+      }
+
+      memset (pMapObject->sReference, 0, sizeof (pMapObject->sReference));
+      memcpy (pMapObject->sReference, sSafe, nLength);
+   }
 }
 
 // --- Type ---
 
-void MapObject_Type    (HMAPOBJECT pObject, uint8_t bType)    { MapObject_Pointer (pObject)->bType    = bType; }
-void MapObject_Subtype (HMAPOBJECT pObject, uint8_t bSubtype) { MapObject_Pointer (pObject)->bSubtype = bSubtype; }
+void MapObject_Type (HMAPOBJECT pObject, uint8_t bType)
+{
+   PSNEEZE_ABI_MAPOBJECT pMapObject = MapObject_Pointer (pObject);
+
+   if (pMapObject != NULL)
+   {
+      pMapObject->bType = bType;
+   }
+}
+
+void MapObject_Subtype (HMAPOBJECT pObject, uint8_t bSubtype)
+{
+   PSNEEZE_ABI_MAPOBJECT pMapObject = MapObject_Pointer (pObject);
+
+   if (pMapObject != NULL)
+   {
+      pMapObject->bSubtype = bSubtype;
+   }
+}
 
 // --- Transform ---
 
@@ -147,46 +184,61 @@ void MapObject_Position (HMAPOBJECT pObject, double dX, double dY, double dZ)
 {
    PSNEEZE_ABI_MAPOBJECT pMapObject = MapObject_Pointer (pObject);
 
-   pMapObject->d3Position[0] = dX;
-   pMapObject->d3Position[1] = dY;
-   pMapObject->d3Position[2] = dZ;
+   if (pMapObject != NULL)
+   {
+      pMapObject->d3Position[0] = dX;
+      pMapObject->d3Position[1] = dY;
+      pMapObject->d3Position[2] = dZ;
+   }
 }
 
 void MapObject_Rotation (HMAPOBJECT pObject, double dX, double dY, double dZ, double dW)
 {
    PSNEEZE_ABI_MAPOBJECT pMapObject = MapObject_Pointer (pObject);
 
-   pMapObject->d4Rotation[0] = dX;
-   pMapObject->d4Rotation[1] = dY;
-   pMapObject->d4Rotation[2] = dZ;
-   pMapObject->d4Rotation[3] = dW;
+   if (pMapObject != NULL)
+   {
+      pMapObject->d4Rotation[0] = dX;
+      pMapObject->d4Rotation[1] = dY;
+      pMapObject->d4Rotation[2] = dZ;
+      pMapObject->d4Rotation[3] = dW;
+   }
 }
 
 void MapObject_Scale (HMAPOBJECT pObject, double dScale)
 {
    PSNEEZE_ABI_MAPOBJECT pMapObject = MapObject_Pointer (pObject);
 
-   pMapObject->d3Scale[0] = dScale;
-   pMapObject->d3Scale[1] = dScale;
-   pMapObject->d3Scale[2] = dScale;
+   if (pMapObject != NULL)
+   {
+      pMapObject->d3Scale[0] = dScale;
+      pMapObject->d3Scale[1] = dScale;
+      pMapObject->d3Scale[2] = dScale;
+   }
 }
 
 void MapObject_Scale_Axes (HMAPOBJECT pObject, double dX, double dY, double dZ)
 {
    PSNEEZE_ABI_MAPOBJECT pMapObject = MapObject_Pointer (pObject);
 
-   pMapObject->d3Scale[0] = dX;
-   pMapObject->d3Scale[1] = dY;
-   pMapObject->d3Scale[2] = dZ;
+   if (pMapObject != NULL)
+   {
+      pMapObject->d3Scale[0] = dX;
+      pMapObject->d3Scale[1] = dY;
+      pMapObject->d3Scale[2] = dZ;
+   }
 }
 
 void MapObject_Bound (HMAPOBJECT pObject, double dX, double dY, double dZ)
 {
    PSNEEZE_ABI_MAPOBJECT pMapObject = MapObject_Pointer (pObject);
 
-   pMapObject->d3Max[0] = dX;
-   pMapObject->d3Max[1] = dY;
-   pMapObject->d3Max[2] = dZ;
+   if (pMapObject != NULL)
+   {
+      pMapObject->d3Max[0] = dX;
+      pMapObject->d3Max[1] = dY;
+      pMapObject->d3Max[2] = dZ;
+   }
 }
 
 // --- Orbit ---
@@ -195,10 +247,13 @@ void MapObject_Orbit (HMAPOBJECT pObject, double dA, double dB, int64_t tmPeriod
 {
    PSNEEZE_ABI_MAPOBJECT pMapObject = MapObject_Pointer (pObject);
 
-   pMapObject->dA       = dA;
-   pMapObject->dB       = dB;
-   pMapObject->tmPeriod = tmPeriod;
-   pMapObject->tmOrigin = tmOrigin;
+   if (pMapObject != NULL)
+   {
+      pMapObject->dA       = dA;
+      pMapObject->dB       = dB;
+      pMapObject->tmPeriod = tmPeriod;
+      pMapObject->tmOrigin = tmOrigin;
+   }
 }
 
 // --- Properties (set as a unit, one call per class) ---
@@ -207,11 +262,14 @@ void MapObject_Properties_Celestial (HMAPOBJECT pObject, float fMass, float fGra
 {
    PSNEEZE_ABI_MAPOBJECT pMapObject = MapObject_Pointer (pObject);
 
-   pMapObject->fMass         = fMass;
-   pMapObject->fGravity      = fGravity;
-   pMapObject->fColor        = MapObject_Color (dwColor);
-   pMapObject->fBrightness   = fBrightness;
-   pMapObject->fReflectivity = fReflectivity;
+   if (pMapObject != NULL)
+   {
+      pMapObject->fMass         = fMass;
+      pMapObject->fGravity      = fGravity;
+      pMapObject->fColor        = MapObject_Color (dwColor);
+      pMapObject->fBrightness   = fBrightness;
+      pMapObject->fReflectivity = fReflectivity;
+   }
 }
 
 // A light overlays the celestial region: fOpeningAngle/fFalloffAngle occupy the
@@ -220,8 +278,11 @@ void MapObject_Properties_Light (HMAPOBJECT pObject, float fOpeningAngle, float 
 {
    PSNEEZE_ABI_MAPOBJECT pMapObject = MapObject_Pointer (pObject);
 
-   pMapObject->fMass       = fOpeningAngle;
-   pMapObject->fGravity    = fFalloffAngle;
-   pMapObject->fColor      = MapObject_Color (dwColor);
-   pMapObject->fBrightness = fBrightness;
+   if (pMapObject != NULL)
+   {
+      pMapObject->fMass       = fOpeningAngle;
+      pMapObject->fGravity    = fFalloffAngle;
+      pMapObject->fColor      = MapObject_Color (dwColor);
+      pMapObject->fBrightness = fBrightness;
+   }
 }

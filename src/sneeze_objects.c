@@ -286,14 +286,21 @@ char* Data_Get (HFABRIC twFabricIx, const char* sPath)
 
 HNODE Scene_Node_Root (HFABRIC twFabricIx, HMAPOBJECT pObject)
 {
-   SNEEZE_PACKET Packet;
-   const void*   pByte = (const void*) (uintptr_t) pObject;
+   HNODE qwResult = (HNODE) SNEEZE_OBJECTIX_ERROR;
 
-   Packet_New         (&Packet, kSNEEZE_ABI_TYPE_SCENE, kSNEEZE_ABI_METHOD_SCENE_NODE_ROOT);
-   Packet_Write_Qword (&Packet, twFabricIx);
-   Packet_Write_Bytes (&Packet, pByte, SNEEZE_ABI_MAPOBJECT_SIZE);
+   if (pObject != 0)
+   {
+      SNEEZE_PACKET Packet;
+      const void*   pByte = (const void*) (uintptr_t) pObject;
 
-   return (HNODE) Packet_Send (&Packet);
+      Packet_New         (&Packet, kSNEEZE_ABI_TYPE_SCENE, kSNEEZE_ABI_METHOD_SCENE_NODE_ROOT);
+      Packet_Write_Qword (&Packet, twFabricIx);
+      Packet_Write_Bytes (&Packet, pByte, SNEEZE_ABI_MAPOBJECT_SIZE);
+
+      qwResult = (HNODE) Packet_Send (&Packet);
+   }
+
+   return qwResult;
 }
 
 HNODE Scene_Node_Map (HFABRIC twFabricIx, const char* sPath)
@@ -307,19 +314,24 @@ HNODE Scene_Node_Map (HFABRIC twFabricIx, const char* sPath)
    return (HNODE) Packet_Send (&Packet);
 }
 
-// The parent is taken from the map object's own parent index, so no fabric is on
-// the wire; twFabricIx is accepted only for call-site symmetry.
 HNODE Scene_Node_Open (HFABRIC twFabricIx, HMAPOBJECT pObject)
 {
-   SNEEZE_PACKET Packet;
-   const void*   pByte = (const void*) (uintptr_t) pObject;
+   HNODE qwResult = (HNODE) SNEEZE_OBJECTIX_ERROR;
 
    (void) twFabricIx;
 
-   Packet_New         (&Packet, kSNEEZE_ABI_TYPE_SCENE, kSNEEZE_ABI_METHOD_SCENE_NODE_OPEN);
-   Packet_Write_Bytes (&Packet, pByte, SNEEZE_ABI_MAPOBJECT_SIZE);
+   if (pObject != 0)
+   {
+      SNEEZE_PACKET Packet;
+      const void*   pByte = (const void*) (uintptr_t) pObject;
 
-   return (HNODE) Packet_Send (&Packet);
+      Packet_New         (&Packet, kSNEEZE_ABI_TYPE_SCENE, kSNEEZE_ABI_METHOD_SCENE_NODE_OPEN);
+      Packet_Write_Bytes (&Packet, pByte, SNEEZE_ABI_MAPOBJECT_SIZE);
+
+      qwResult = (HNODE) Packet_Send (&Packet);
+   }
+
+   return qwResult;
 }
 
 // Node close takes only the node; twFabricIx is accepted only for symmetry.
