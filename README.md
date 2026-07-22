@@ -80,7 +80,11 @@ module. The ABI header (`sneeze_abi.h`) comes from the sibling `SneezeSDK` repo;
 the command below assumes the two repos sit side by side (`C:\Dev\RP1\SneezeSDK`
 and `C:\Dev\RP1\SneezeSDK_C`).
 
-From an emsdk-activated shell, run this from `examples\cstool`:
+From an emsdk-activated shell, run the command from `examples/cstool`. `emcc` is
+the same on every platform; only the shell's line-continuation character differs
+(`^` on Windows `cmd`, `\` on macOS/Linux).
+
+Windows (`cmd`):
 
 ```bat
 emcc -std=c11 -Os -Wno-address-of-packed-member ^
@@ -92,7 +96,19 @@ emcc -std=c11 -Os -Wno-address-of-packed-member ^
      src\module.c -o wasm\module.wasm
 ```
 
-It writes `wasm/module.wasm`. Key flags:
+macOS / Linux (`bash`):
+
+```bash
+emcc -std=c11 -Os -Wno-address-of-packed-member \
+     -I../../include -I../../src -I../../../SneezeSDK/include \
+     -sSTANDALONE_WASM -sWASM_BIGINT --no-entry \
+     -sERROR_ON_UNDEFINED_SYMBOLS=0 -sMALLOC=emmalloc \
+     ../../src/sneeze_ffi.c ../../src/sneeze_json.c ../../src/sneeze_snapshot.c \
+     ../../src/sneeze_mapobject.c ../../src/sneeze_objects.c ../../src/sneeze_instance.c \
+     src/module.c -o wasm/module.wasm
+```
+
+Both write `wasm/module.wasm`. Key flags:
 
 - `-I..\..\include` finds `sneeze.h`; `-I..\..\src` finds the SDK's internal
   headers; `-I..\..\..\SneezeSDK\include` finds the ABI header `sneeze_abi.h`.
