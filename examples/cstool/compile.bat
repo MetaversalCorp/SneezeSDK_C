@@ -1,1 +1,0 @@
-emcc -std=c11 -Os -Wno-address-of-packed-member -Iinclude -Isrc -IC:\Dev\RP1\SneezeSDK\include ` -sSTANDALONE_WASM -sWASM_BIGINT --no-entry ` -sERROR_ON_UNDEFINED_SYMBOLS=0 -sMALLOC=emmalloc ` src\sneeze_ffi.c src\sneeze_json.c src\sneeze_snapshot.c ` src\sneeze_mapobject.c src\sneeze_objects.c src\sneeze_instance.c ` example\module.c -o module.wasm
