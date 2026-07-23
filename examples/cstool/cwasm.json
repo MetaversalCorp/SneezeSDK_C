@@ -3,7 +3,7 @@
    "Services": [],
    "Modules": [
       {
-         "sUrl": "wasm/module.wasm"
+         "sUrl": "wasm/module_c.wasm"
       }
    ],
    "Data": {
