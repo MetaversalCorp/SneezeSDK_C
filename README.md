@@ -108,7 +108,7 @@ emcc -std=c11 -Os -Wno-address-of-packed-member \
      src/module.c -o wasm/module_c.wasm
 ```
 
-Both write `wasm/module.wasm`. Key flags:
+Both write `wasm/module_c.wasm`. Key flags:
 
 - `-I..\..\include` finds `sneeze.h`; `-I..\..\src` finds the SDK's internal
   headers; `-I..\..\..\SneezeSDK\include` finds the ABI header `sneeze_abi.h`.
@@ -122,6 +122,23 @@ Both write `wasm/module.wasm`. Key flags:
 The result imports only `Sneeze.Call` and exports `Alloc`, `Free`, `Notify`,
 `Init`, `Open`, `Close`, and `Shutdown`. Inspect it with a WASM disassembler
 (for example `wasm-dis wasm/module_c.wasm`) to confirm.
+
+### Runtime initialization
+
+Emscripten emits this as a reactor module: it has no `main`, and its C runtime -
+including the `emmalloc` heap - is set up by `__wasm_call_ctors`, which is
+normally run by the emitted `_initialize` export. The Sneeze engine drives the
+module only through the lifecycle exports and does not call `_initialize`, so the
+SDK runs the constructors itself on the first entry to any ABI export (see
+`Runtime_Init` in `src/sneeze_instance.c`). The host therefore never needs to
+call `_initialize`.
+
+This is load-bearing. If a module reaches `Open` (or any export) with the
+constructors not yet run, the first heap allocation reads an uninitialized
+allocator, pulls a null region, and traps with `out of bounds memory access` at
+wasm address `0xfffffffc`. If you hit that trap on load, the deployed `.wasm` is
+a stale or mis-built artifact: rebuild from the current SDK sources (which
+include `Runtime_Init`) and redeploy.
 
 ## Running it
 
