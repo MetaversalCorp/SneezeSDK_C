@@ -14,7 +14,7 @@ a guest module, its manifest, and the model it draws.
 examples/cstool/
 +-- cwasm.json          the spatial fabric (the scene, as data)
 +-- src/module.c        the guest module source
-+-- wasm/module.wasm    the compiled module (build output)
++-- wasm/module_c.wasm  the compiled module (build output)
 +-- assets/Stool.glb    the 3D model
 ```
 
@@ -62,13 +62,13 @@ to run, and carries an (empty here) `Data` block:
    "Container": "example-cwasm",
    "Services": [],
    "Modules": [
-      { "sUrl": "wasm/module.wasm" }
+      { "sUrl": "wasm/module_c.wasm" }
    ],
    "Data": {}
 }
 ```
 
-The engine loads `wasm/module.wasm`, which runs the code above to build the
+The engine loads `wasm/module_c.wasm`, which runs the code above to build the
 scene. The model address in the module (`assets/Stool.glb`) is relative to the
 fabric, so `Stool.glb` sits under `assets/` beside `cwasm.json`.
 
@@ -93,7 +93,7 @@ emcc -std=c11 -Os -Wno-address-of-packed-member ^
      -sERROR_ON_UNDEFINED_SYMBOLS=0 -sMALLOC=emmalloc ^
      ..\..\src\sneeze_ffi.c ..\..\src\sneeze_json.c ..\..\src\sneeze_snapshot.c ^
      ..\..\src\sneeze_mapobject.c ..\..\src\sneeze_objects.c ..\..\src\sneeze_instance.c ^
-     src\module.c -o wasm\module.wasm
+     src\module.c -o wasm\module_c.wasm
 ```
 
 macOS / Linux (`bash`):
@@ -105,7 +105,7 @@ emcc -std=c11 -Os -Wno-address-of-packed-member \
      -sERROR_ON_UNDEFINED_SYMBOLS=0 -sMALLOC=emmalloc \
      ../../src/sneeze_ffi.c ../../src/sneeze_json.c ../../src/sneeze_snapshot.c \
      ../../src/sneeze_mapobject.c ../../src/sneeze_objects.c ../../src/sneeze_instance.c \
-     src/module.c -o wasm/module.wasm
+     src/module.c -o wasm/module_c.wasm
 ```
 
 Both write `wasm/module.wasm`. Key flags:
@@ -121,12 +121,12 @@ Both write `wasm/module.wasm`. Key flags:
 
 The result imports only `Sneeze.Call` and exports `Alloc`, `Free`, `Notify`,
 `Init`, `Open`, `Close`, and `Shutdown`. Inspect it with a WASM disassembler
-(for example `wasm-dis wasm/module.wasm`) to confirm.
+(for example `wasm-dis wasm/module_c.wasm`) to confirm.
 
 ## Running it
 
 The finished metaverse browser loads a fabric from the network, not from local
-disk. Upload `cwasm.json`, `wasm/module.wasm`, and `assets/Stool.glb` to a web
+disk. Upload `cwasm.json`, `wasm/module_c.wasm`, and `assets/Stool.glb` to a web
 server (keeping the same relative layout), then open the fabric's URL in the
 Artemis browser. See the SneezeDoc `examples/CWasm` walkthrough for the full
 deploy-and-load steps.
