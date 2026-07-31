@@ -437,3 +437,112 @@ void Node_Panel (HNODE qwComposed, const char* sRml)
 uint16_t Node_Class    (HNODE qwComposed) { return SNEEZE_OBJECTIX_CLASS (qwComposed); }
 uint64_t Node_ObjectIx (HNODE qwComposed) { return SNEEZE_OBJECTIX_INDEX (qwComposed); }
 bool     Node_IsValid  (HNODE qwComposed) { return (qwComposed != SNEEZE_OBJECTIX_ERROR)  &&  (qwComposed != 0); }
+
+// ---------------------------------------------------------------------------
+// CHRONO - the wall clock. Bare scalars (Time/Date) skip the struct; Now fills
+// a fresh MOMENT. The civil breakdown / formatting / parsing of a MOMENT lives
+// in sneeze_moment.c (fabric-agnostic); only the wall-clock reads here carry the
+// fabric.
+// ---------------------------------------------------------------------------
+
+int64_t Chrono_Time (HFABRIC twFabricIx)
+{
+   SNEEZE_PACKET Packet;
+
+   Packet_New         (&Packet, kSNEEZE_ABI_TYPE_CHRONO, kSNEEZE_ABI_METHOD_CHRONO_TIME);
+   Packet_Write_Qword (&Packet, twFabricIx);
+
+   return Packet_Send (&Packet);
+}
+
+int64_t Chrono_Date (HFABRIC twFabricIx)
+{
+   SNEEZE_PACKET Packet;
+
+   Packet_New         (&Packet, kSNEEZE_ABI_TYPE_CHRONO, kSNEEZE_ABI_METHOD_CHRONO_DATE);
+   Packet_Write_Qword (&Packet, twFabricIx);
+
+   return Packet_Send (&Packet);
+}
+
+SNEEZE_MOMENT Chrono_Now (HFABRIC twFabricIx)
+{
+   SNEEZE_MOMENT Moment = Moment_Null ();
+   SNEEZE_PACKET Packet;
+
+   Packet_New         (&Packet, kSNEEZE_ABI_TYPE_CHRONO, kSNEEZE_ABI_METHOD_CHRONO_NOW);
+   Packet_Write_Qword (&Packet, twFabricIx);
+   Packet_Write_Bytes (&Packet, &Moment, SNEEZE_ABI_MOMENT_SIZE);
+
+   Packet_Send (&Packet);
+
+   return Moment;
+}
+
+// ---------------------------------------------------------------------------
+// PERFORMANCE - the monotonic high-resolution clock, with a per-fabric origin.
+// ---------------------------------------------------------------------------
+
+int64_t Performance_Now (HFABRIC twFabricIx)
+{
+   SNEEZE_PACKET Packet;
+
+   Packet_New         (&Packet, kSNEEZE_ABI_TYPE_PERFORMANCE, kSNEEZE_ABI_METHOD_PERFORMANCE_NOW);
+   Packet_Write_Qword (&Packet, twFabricIx);
+
+   return Packet_Send (&Packet);
+}
+
+SNEEZE_MOMENT Performance_Origin (HFABRIC twFabricIx)
+{
+   SNEEZE_MOMENT Moment = Moment_Null ();
+   SNEEZE_PACKET Packet;
+
+   Packet_New         (&Packet, kSNEEZE_ABI_TYPE_PERFORMANCE, kSNEEZE_ABI_METHOD_PERFORMANCE_ORIGIN);
+   Packet_Write_Qword (&Packet, twFabricIx);
+   Packet_Write_Bytes (&Packet, &Moment, SNEEZE_ABI_MOMENT_SIZE);
+
+   Packet_Send (&Packet);
+
+   return Moment;
+}
+
+// ---------------------------------------------------------------------------
+// TIMER - one-shot (Set) and repeating (Interval) callbacks. Both arm via
+// TIMER_SET with a bRepeat flag and return a twTimerIx (0 = failure).
+// ---------------------------------------------------------------------------
+
+static uint64_t Timer_Arm (HFABRIC twFabricIx, int32_t nValue, enum eSNEEZE_ABI_TIMER_UNIT eUnit, uint64_t qwParam, bool bRepeat)
+{
+   SNEEZE_PACKET Packet;
+
+   Packet_New          (&Packet, kSNEEZE_ABI_TYPE_TIMER, kSNEEZE_ABI_METHOD_TIMER_SET);
+   Packet_Write_Qword  (&Packet, twFabricIx);
+   Packet_Write_Number (&Packet, (int32_t) eUnit);
+   Packet_Write_Number (&Packet, nValue);
+   Packet_Write_Qword  (&Packet, qwParam);
+   Packet_Write_Number (&Packet, bRepeat ? 1 : 0);
+
+   return (uint64_t) Packet_Send (&Packet);
+}
+
+uint64_t Timer_Set (HFABRIC twFabricIx, int32_t nValue, enum eSNEEZE_ABI_TIMER_UNIT eUnit, uint64_t qwParam)
+{
+   return Timer_Arm (twFabricIx, nValue, eUnit, qwParam, false);
+}
+
+uint64_t Timer_Interval (HFABRIC twFabricIx, int32_t nValue, enum eSNEEZE_ABI_TIMER_UNIT eUnit, uint64_t qwParam)
+{
+   return Timer_Arm (twFabricIx, nValue, eUnit, qwParam, true);
+}
+
+bool Timer_Clear (HFABRIC twFabricIx, uint64_t twTimerIx)
+{
+   SNEEZE_PACKET Packet;
+
+   Packet_New         (&Packet, kSNEEZE_ABI_TYPE_TIMER, kSNEEZE_ABI_METHOD_TIMER_CLEAR);
+   Packet_Write_Qword (&Packet, twFabricIx);
+   Packet_Write_Qword (&Packet, twTimerIx);
+
+   return Packet_Send (&Packet) != 0;
+}

@@ -23,8 +23,10 @@
 #include <stdlib.h>
 #include <stdint.h>
 #include <stdbool.h>
+#include <string.h>
 
 #include "sneeze.h"
+#include "sneeze_abi.h"
 #include "sneeze_snapshot.h"
 
 // ---------------------------------------------------------------------------
@@ -52,6 +54,13 @@ __attribute__ ((weak)) void Instance_Init     (void)               {            
 __attribute__ ((weak)) void Instance_Open      (HFABRIC twFabricIx) { (void) twFabricIx;  }
 __attribute__ ((weak)) void Instance_Close     (HFABRIC twFabricIx) { (void) twFabricIx;  }
 __attribute__ ((weak)) void Instance_Shutdown  (void)               {                     }
+
+__attribute__ ((weak)) void Instance_Timer (HFABRIC twFabricIx, uint64_t twTimerIx, uint64_t qwParam)
+{
+   (void) twFabricIx;
+   (void) twTimerIx;
+   (void) qwParam;
+}
 
 // --- Memory + event exports. ---
 
@@ -85,13 +94,39 @@ void Sneeze_Export_Free (int32_t nOffset, int32_t nSize)
    }
 }
 
+// Decode a host -> guest Notify packet and dispatch to the matching Instance_*
+// hook, so a module only ever sees a typed event. Unknown events are inert
+// (forward-compatible: a new host event an old module has no hook for is
+// silently dropped). Today the one event is TIMER_FIRED.
 __attribute__ ((export_name ("Notify")))
 int64_t Sneeze_Export_Notify (int32_t nOffset, int32_t nSize)
 {
-   (void) nOffset;
-   (void) nSize;
-
    Runtime_Init ();
+
+   // Header is 8 bytes (wType u16, wMethod u16, dwSize u32); payload follows.
+   if (nOffset != 0  &&  nSize >= 8)
+   {
+      const uint8_t* aByte   = (const uint8_t*) (uintptr_t) (uint32_t) nOffset;
+      uint16_t       wType   = 0;
+      uint16_t       wMethod = 0;
+
+      memcpy (&wType,   aByte + 0, 2);
+      memcpy (&wMethod, aByte + 2, 2);
+
+      if (wType == kSNEEZE_ABI_TYPE_TIMER  &&  wMethod == kSNEEZE_ABI_METHOD_TIMER_FIRED  &&  nSize >= 8 + 24)
+      {
+         const uint8_t* aPayload = aByte + 8;
+         uint64_t       twFabricIx = 0;
+         uint64_t       twTimerIx  = 0;
+         uint64_t       qwParam    = 0;
+
+         memcpy (&twFabricIx, aPayload +  0, 8);
+         memcpy (&twTimerIx,  aPayload +  8, 8);
+         memcpy (&qwParam,    aPayload + 16, 8);
+
+         Instance_Timer ((HFABRIC) twFabricIx, twTimerIx, qwParam);
+      }
+   }
 
    return 0;
 }

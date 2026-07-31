@@ -73,6 +73,10 @@ void Instance_Open     (HFABRIC twFabricIx);         // a fabric opened
 void Instance_Close    (HFABRIC twFabricIx);         // a fabric closed
 void Instance_Shutdown (void);                       // module unloading
 
+// A timer armed via Timer_Set / Timer_Interval fired. twTimerIx is the id that
+// arming returned; qwParam is the cookie passed when arming. Weak default: ignore.
+void Instance_Timer    (HFABRIC twFabricIx, uint64_t twTimerIx, uint64_t qwParam);
+
 // ---------------------------------------------------------------------------
 // CONSOLE - developer console, forwarded to the container's log stream.
 // ---------------------------------------------------------------------------
@@ -174,6 +178,113 @@ void Node_Panel      (HNODE qwComposed, const char* sRml);
 uint16_t Node_Class    (HNODE qwComposed);
 uint64_t Node_ObjectIx (HNODE qwComposed);
 bool     Node_IsValid  (HNODE qwComposed);          // false only if the creating call failed
+
+// ---------------------------------------------------------------------------
+// MOMENT - the 44-byte guest-resident wall-clock value produced by CHRONO. It
+// is the raw ABI struct (SNEEZE_ABI_MOMENT), held by value and read locally: a
+// constructor fills both scalar forms (tm, dt) plus the full UTC and local
+// calendar breakdowns in one host call, so every getter reads a cached field
+// with no crossing. Setters re-cross (the host owns all civil normalization)
+// and rewrite the struct in place, matching JavaScript Date's mutable semantics.
+// A zeroed MOMENT (Moment_IsValid == false) is the invalid sentinel. The
+// formatters return a malloc'd, NUL-terminated string the caller frees with
+// free() (empty string, never NULL, on failure).
+// ---------------------------------------------------------------------------
+
+typedef SNEEZE_ABI_MOMENT SNEEZE_MOMENT;
+
+SNEEZE_MOMENT Moment_Null      (void);
+SNEEZE_MOMENT Moment_From_Time (int64_t tm);                     // tm: 1/64 s since 1601, UTC
+SNEEZE_MOMENT Moment_From_Date (int64_t dt);                     // dt: Unix ms, UTC
+SNEEZE_MOMENT Moment_From_Parts (int32_t nYear, int32_t nMonth, int32_t nDay, int32_t nHour, int32_t nMinute, int32_t nSecond, enum eSNEEZE_ABI_CHRONO_ZONE eZone);
+SNEEZE_MOMENT Moment_Parse     (const char* sText, enum eSNEEZE_ABI_CHRONO_ZONE eZone);
+
+bool    Moment_IsValid     (const SNEEZE_MOMENT* pMoment);       // false for the zeroed sentinel
+int64_t Moment_Time        (const SNEEZE_MOMENT* pMoment);       // tm scalar (1/64 s since 1601)
+int64_t Moment_Date        (const SNEEZE_MOMENT* pMoment);       // dt scalar (Unix ms)
+int32_t Moment_Zone_Offset (const SNEEZE_MOMENT* pMoment);       // local offset from UTC, minutes
+
+// Local calendar accessors (JS Date getFullYear/getMonth/... family).
+int32_t Moment_Year    (const SNEEZE_MOMENT* pMoment);
+int32_t Moment_Month   (const SNEEZE_MOMENT* pMoment);           // 1-12
+int32_t Moment_Day     (const SNEEZE_MOMENT* pMoment);
+int32_t Moment_Weekday (const SNEEZE_MOMENT* pMoment);           // 0-6 (0 = Sunday)
+int32_t Moment_Hour    (const SNEEZE_MOMENT* pMoment);
+int32_t Moment_Minute  (const SNEEZE_MOMENT* pMoment);
+int32_t Moment_Second  (const SNEEZE_MOMENT* pMoment);
+int32_t Moment_Milli   (const SNEEZE_MOMENT* pMoment);           // sub-second, ms
+int32_t Moment_Tick    (const SNEEZE_MOMENT* pMoment);           // sub-second, 1/64 s
+
+// UTC calendar accessors (JS Date getUTCFullYear/... family).
+int32_t Moment_Year_Utc    (const SNEEZE_MOMENT* pMoment);
+int32_t Moment_Month_Utc   (const SNEEZE_MOMENT* pMoment);
+int32_t Moment_Day_Utc     (const SNEEZE_MOMENT* pMoment);
+int32_t Moment_Weekday_Utc (const SNEEZE_MOMENT* pMoment);
+int32_t Moment_Hour_Utc    (const SNEEZE_MOMENT* pMoment);
+int32_t Moment_Minute_Utc  (const SNEEZE_MOMENT* pMoment);
+int32_t Moment_Second_Utc  (const SNEEZE_MOMENT* pMoment);
+int32_t Moment_Milli_Utc   (const SNEEZE_MOMENT* pMoment);
+int32_t Moment_Tick_Utc    (const SNEEZE_MOMENT* pMoment);
+
+// Local mutators (JS Date set* family). Each substitutes one component into the
+// cached local breakdown and re-sends the whole set; the host renormalizes and
+// rewrites both breakdowns + scalars in place.
+void Moment_Year_Set   (SNEEZE_MOMENT* pMoment, int32_t nYear);
+void Moment_Month_Set  (SNEEZE_MOMENT* pMoment, int32_t nMonth);
+void Moment_Day_Set    (SNEEZE_MOMENT* pMoment, int32_t nDay);
+void Moment_Hour_Set   (SNEEZE_MOMENT* pMoment, int32_t nHour);
+void Moment_Minute_Set (SNEEZE_MOMENT* pMoment, int32_t nMinute);
+void Moment_Second_Set (SNEEZE_MOMENT* pMoment, int32_t nSecond);
+void Moment_Milli_Set  (SNEEZE_MOMENT* pMoment, int32_t nMilli);
+void Moment_Tick_Set   (SNEEZE_MOMENT* pMoment, int32_t nTick);
+
+// UTC mutators (JS Date setUTC* family).
+void Moment_Year_Utc_Set   (SNEEZE_MOMENT* pMoment, int32_t nYear);
+void Moment_Month_Utc_Set  (SNEEZE_MOMENT* pMoment, int32_t nMonth);
+void Moment_Day_Utc_Set    (SNEEZE_MOMENT* pMoment, int32_t nDay);
+void Moment_Hour_Utc_Set   (SNEEZE_MOMENT* pMoment, int32_t nHour);
+void Moment_Minute_Utc_Set (SNEEZE_MOMENT* pMoment, int32_t nMinute);
+void Moment_Second_Utc_Set (SNEEZE_MOMENT* pMoment, int32_t nSecond);
+void Moment_Milli_Utc_Set  (SNEEZE_MOMENT* pMoment, int32_t nMilli);
+void Moment_Tick_Utc_Set   (SNEEZE_MOMENT* pMoment, int32_t nTick);
+
+void Moment_Date_Set (SNEEZE_MOMENT* pMoment, int64_t dt);       // whole instant from dt (JS setTime)
+
+// Formatters. String_Iso / Json render guest-side from the cached UTC breakdown
+// (no host crossing); Format / String / String_Utc cross to the host formatter.
+// All return a malloc'd, NUL-terminated string the caller frees with free().
+char* Moment_String_Iso (const SNEEZE_MOMENT* pMoment);          // YYYY-MM-DDTHH:MM:SS.mmmZ (JS toISOString)
+char* Moment_Json       (const SNEEZE_MOMENT* pMoment);          // same as String_Iso (JS toJSON)
+char* Moment_Format     (const SNEEZE_MOMENT* pMoment, enum eSNEEZE_ABI_CHRONO_ZONE eZone, const char* sSpec);
+char* Moment_String     (const SNEEZE_MOMENT* pMoment);          // local default (JS toString)
+char* Moment_String_Utc (const SNEEZE_MOMENT* pMoment);          // UTC default (JS toUTCString)
+
+// ---------------------------------------------------------------------------
+// CHRONO - the wall clock and the calendar (civil) logic behind a MOMENT. Bare
+// scalars (Time/Date) skip the struct; Now fills a fresh MOMENT.
+// ---------------------------------------------------------------------------
+
+int64_t       Chrono_Time (HFABRIC twFabricIx);                  // tm scalar (1/64 s since 1601, UTC)
+int64_t       Chrono_Date (HFABRIC twFabricIx);                  // dt scalar (Unix ms, UTC)
+SNEEZE_MOMENT Chrono_Now  (HFABRIC twFabricIx);                  // "now" as a filled MOMENT
+
+// ---------------------------------------------------------------------------
+// PERFORMANCE - the monotonic high-resolution clock (JS performance). Now is a
+// 100 ns count since a per-fabric origin; Origin is the wall MOMENT at that t0.
+// ---------------------------------------------------------------------------
+
+int64_t       Performance_Now    (HFABRIC twFabricIx);           // 100 ns since origin, monotonic
+SNEEZE_MOMENT Performance_Origin (HFABRIC twFabricIx);           // wall MOMENT at t0 (JS timeOrigin)
+
+// ---------------------------------------------------------------------------
+// TIMER - one-shot (Set) and repeating (Interval) callbacks. Both return a
+// twTimerIx (0 = failure) and echo qwParam on the fire delivered to
+// Instance_Timer. nValue is interpreted per eUnit (ticks 1/64 s, ms, or Hertz).
+// ---------------------------------------------------------------------------
+
+uint64_t Timer_Set      (HFABRIC twFabricIx, int32_t nValue, enum eSNEEZE_ABI_TIMER_UNIT eUnit, uint64_t qwParam);
+uint64_t Timer_Interval (HFABRIC twFabricIx, int32_t nValue, enum eSNEEZE_ABI_TIMER_UNIT eUnit, uint64_t qwParam);
+bool     Timer_Clear    (HFABRIC twFabricIx, uint64_t twTimerIx);
 
 // ---------------------------------------------------------------------------
 // Snapshot views - the immutable Open snapshot, parsed once (privately) before

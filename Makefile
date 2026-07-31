@@ -28,6 +28,7 @@ SRC := src/sneeze_ffi.c        \
        src/sneeze_snapshot.c   \
        src/sneeze_mapobject.c  \
        src/sneeze_objects.c    \
+       src/sneeze_moment.c     \
        src/sneeze_instance.c
 
 EXAMPLE := example/module.c
