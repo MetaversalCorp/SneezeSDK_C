@@ -364,6 +364,20 @@ void Node_Position (HNODE qwComposed, double dX, double dY, double dZ)
    Packet_Send (&Packet);
 }
 
+void Node_Rotation (HNODE qwComposed, double dX, double dY, double dZ, double dW)
+{
+   SNEEZE_PACKET Packet;
+
+   Packet_New          (&Packet, kSNEEZE_ABI_TYPE_NODE, kSNEEZE_ABI_METHOD_NODE_ROTATION);
+   Packet_Write_Qword  (&Packet, qwComposed);
+   Packet_Write_Double (&Packet, dX);
+   Packet_Write_Double (&Packet, dY);
+   Packet_Write_Double (&Packet, dZ);
+   Packet_Write_Double (&Packet, dW);
+
+   Packet_Send (&Packet);
+}
+
 void Node_Scale (HNODE qwComposed, double dScale)
 {
    SNEEZE_PACKET Packet;

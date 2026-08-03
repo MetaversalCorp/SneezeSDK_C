@@ -168,6 +168,7 @@ bool  Scene_Node_Close (HFABRIC twFabricIx, HNODE qwComposed);
 // ---------------------------------------------------------------------------
 
 void Node_Position   (HNODE qwComposed, double dX, double dY, double dZ);
+void Node_Rotation   (HNODE qwComposed, double dX, double dY, double dZ, double dW);
 void Node_Scale      (HNODE qwComposed, double dScale);
 void Node_Scale_Axes (HNODE qwComposed, double dX, double dY, double dZ);
 void Node_Bound      (HNODE qwComposed, double dX, double dY, double dZ);
