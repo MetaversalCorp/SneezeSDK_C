@@ -82,7 +82,14 @@ and `C:\Dev\RP1\SneezeSDK_C`).
 
 From an emsdk-activated shell, run the command from `examples/cstool`. `emcc` is
 the same on every platform; only the shell's line-continuation character differs
-(`^` on Windows `cmd`, `\` on macOS/Linux).
+(`^` on Windows `cmd`, `\` on macOS/Linux). In PowerShell, use one line (or `` ` ``
+at the end of each line); `^` does not continue lines.
+
+Windows (PowerShell, from `examples/cstool`):
+
+```powershell
+emcc -std=c11 -Os -Wno-address-of-packed-member -I..\..\include -I..\..\src -I..\..\..\SneezeSDK\include -sSTANDALONE_WASM -sWASM_BIGINT --no-entry -sERROR_ON_UNDEFINED_SYMBOLS=0 -sMALLOC=emmalloc ..\..\src\sneeze_ffi.c ..\..\src\sneeze_json.c ..\..\src\sneeze_snapshot.c ..\..\src\sneeze_mapobject.c ..\..\src\sneeze_objects.c ..\..\src\sneeze_moment.c ..\..\src\sneeze_instance.c src\module.c -o wasm\module_c.wasm
+```
 
 Windows (`cmd`):
 
