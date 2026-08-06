@@ -48,16 +48,98 @@ static void Runtime_Init (void)
    }
 }
 
+// ---------------------------------------------------------------------------
+// HOST registry - one persistent HOST per fabric, keyed by fabric index. The
+// Open export acquires it (creating on first use); callbacks find it; the Close
+// export releases it. Each HOST is heap-allocated so its address stays stable as
+// fabrics come and go. Single-threaded wasm, so the static array is sound. One
+// WASM instance can serve several fabrics, so several HOSTs may be live at once.
+// ---------------------------------------------------------------------------
+
+static HOST**  g_apHost     = NULL;
+static int32_t g_nHostCount = 0;
+static int32_t g_nHostCap   = 0;
+
+static HOST* Host_Find (uint64_t twFabricIx)
+{
+   HOST* pResult = NULL;
+
+   for (int32_t nIz = 0; nIz < g_nHostCount; nIz++)
+   {
+      if (g_apHost[nIz]->twFabricIx == twFabricIx)
+      {
+         pResult = g_apHost[nIz];
+         break;
+      }
+   }
+
+   return pResult;
+}
+
+static HOST* Host_Acquire (uint64_t twFabricIx)
+{
+   HOST* pResult = Host_Find (twFabricIx);
+
+   if (pResult == NULL)
+   {
+      HOST* pHost = (HOST*) malloc (sizeof (HOST));
+
+      if (pHost != NULL)
+      {
+         pHost->twFabricIx = twFabricIx;
+
+         if (g_nHostCount == g_nHostCap)
+         {
+            int32_t nCap   = (g_nHostCap == 0) ? 4 : g_nHostCap * 2;
+            HOST**  apGrow = (HOST**) realloc (g_apHost, (size_t) nCap * sizeof (HOST*));
+
+            if (apGrow != NULL)
+            {
+               g_apHost   = apGrow;
+               g_nHostCap = nCap;
+            }
+         }
+
+         if (g_nHostCount < g_nHostCap)
+         {
+            g_apHost[g_nHostCount++] = pHost;
+            pResult                  = pHost;
+         }
+         else
+         {
+            free (pHost);
+         }
+      }
+   }
+
+   return pResult;
+}
+
+static void Host_Release (uint64_t twFabricIx)
+{
+   for (int32_t nIz = 0; nIz < g_nHostCount; nIz++)
+   {
+      if (g_apHost[nIz]->twFabricIx == twFabricIx)
+      {
+         free (g_apHost[nIz]);
+
+         g_apHost[nIz] = g_apHost[g_nHostCount - 1];
+         g_nHostCount--;
+         break;
+      }
+   }
+}
+
 // --- Lifecycle hooks: weak defaults, overridden by the module. ---
 
-__attribute__ ((weak)) void Instance_Init     (void)               {                     }
-__attribute__ ((weak)) void Instance_Open      (HFABRIC twFabricIx) { (void) twFabricIx;  }
-__attribute__ ((weak)) void Instance_Close     (HFABRIC twFabricIx) { (void) twFabricIx;  }
-__attribute__ ((weak)) void Instance_Shutdown  (void)               {                     }
+__attribute__ ((weak)) void Instance_Init     (void)         {               }
+__attribute__ ((weak)) void Instance_Open      (HOST* pHost)  { (void) pHost; }
+__attribute__ ((weak)) void Instance_Close     (HOST* pHost)  { (void) pHost; }
+__attribute__ ((weak)) void Instance_Shutdown  (void)         {               }
 
-__attribute__ ((weak)) void Instance_Timer (HFABRIC twFabricIx, uint64_t twTimerIx, uint64_t qwParam)
+__attribute__ ((weak)) void Instance_Timer (HOST* pHost, uint64_t twTimerIx, uint64_t qwParam)
 {
-   (void) twFabricIx;
+   (void) pHost;
    (void) twTimerIx;
    (void) qwParam;
 }
@@ -124,7 +206,12 @@ int64_t Sneeze_Export_Notify (int32_t nOffset, int32_t nSize)
          memcpy (&twTimerIx,  aPayload +  8, 8);
          memcpy (&qwParam,    aPayload + 16, 8);
 
-         Instance_Timer ((HFABRIC) twFabricIx, twTimerIx, qwParam);
+         HOST* pHost = Host_Find (twFabricIx);
+
+         if (pHost != NULL)
+         {
+            Instance_Timer (pHost, twTimerIx, qwParam);
+         }
       }
    }
 
@@ -145,14 +232,28 @@ void Sneeze_Export_Open (uint64_t twFabricIx, int32_t nOffset, int32_t nSize)
 {
    Runtime_Init ();
    Snapshot_Load (nOffset, nSize);
-   Instance_Open ((HFABRIC) twFabricIx);
+
+   HOST* pHost = Host_Acquire (twFabricIx);
+
+   if (pHost != NULL)
+   {
+      Instance_Open (pHost);
+   }
 }
 
 __attribute__ ((export_name ("Close")))
 void Sneeze_Export_Close (uint64_t twFabricIx)
 {
    Runtime_Init ();
-   Instance_Close ((HFABRIC) twFabricIx);
+
+   HOST* pHost = Host_Find (twFabricIx);
+
+   if (pHost != NULL)
+   {
+      Instance_Close (pHost);
+   }
+
+   Host_Release (twFabricIx);
 }
 
 __attribute__ ((export_name ("Shutdown"), noinline))

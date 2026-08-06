@@ -28,17 +28,17 @@ node, and doubles its scale:
 ```c
 #include "sneeze.h"
 
-void Instance_Open (HFABRIC twFabricIx)
+void Instance_Open (HOST* pHost)
 {
    HMAPOBJECT pRoot = MapObject_Physical ();
    HNODE      qwNode;
 
-   Console_Log (twFabricIx, "hello from wasm");
+   Console_Log (pHost, "hello from wasm");
 
    MapObject_Name      (pRoot, "Stool");
    MapObject_Reference (pRoot, "assets/Stool.glb");
 
-   qwNode = Scene_Node_Root (twFabricIx, pRoot);
+   qwNode = Fabric_Node_Root (pHost, pRoot);
 
    if (Node_IsValid (qwNode))
    {
@@ -60,7 +60,7 @@ to run, and carries an (empty here) `Data` block:
 ```json
 {
    "Container": "example-cwasm",
-   "Services": [],
+   "Services": {},
    "Modules": [
       { "sUrl": "wasm/module_c.wasm" }
    ],

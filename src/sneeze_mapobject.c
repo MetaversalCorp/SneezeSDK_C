@@ -13,8 +13,8 @@
 // limitations under the License.
 
 // SNEEZE_ABI_MAPOBJECT - the 528-byte map-object wire struct and its builder.
-// Fill one in guest memory, then hand its HMAPOBJECT handle to Scene_Node_Root /
-// Scene_Node_Open, which pass its (offset, length) to the host. The layout is
+// Fill one in guest memory, then hand its HMAPOBJECT handle to Fabric_Node_Root /
+// Fabric_Node_Open, which pass its (offset, length) to the host. The layout is
 // the C struct in sneeze_abi.h. Mirrors sdk/rust/src/mapobject.rs.
 
 #include <stdlib.h>

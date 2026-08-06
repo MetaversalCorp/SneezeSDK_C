@@ -21,12 +21,14 @@
 // of typed functions, mirroring the Rust SDK (see sdk/rust) function for
 // function.
 //
-// The object model is rooted at a fabric. The engine hands your Instance_Open
-// an HFABRIC; from it you reach the singleton subsystems (Console_*, Storage_*,
-// Data_*, Scene_*) and the immutable Open snapshot (Location_*, Resource_*,
-// Container_*, Signature_*, Agent_*, Services/Modules). Nodes are many per
-// fabric, so an HNODE carries its own composed index and is mutated by it.
-// Builders are HMAPOBJECT handles filled with MapObject_* then handed to Scene_*.
+// The object model is rooted at a HOST. The engine hands your Instance_Open a
+// HOST* (persistent for that fabric's lifetime, allocated at Open and freed at
+// Close); from it you reach the singleton subsystems (Console_*, Storage_*,
+// Data_*, Services_*) and the node-tree API (Fabric_*), plus the immutable Open
+// snapshot (Location_*, Resource_*, Container_*, Signature_*, Agent_*, Modules).
+// Nodes are many per fabric, so an HNODE carries its own composed index and is
+// mutated by it. Builders are HMAPOBJECT handles filled with MapObject_* then
+// handed to Fabric_Node_Root / Fabric_Node_Open.
 //
 // You implement the lifecycle by defining any of Instance_Init / Instance_Open /
 // Instance_Close / Instance_Shutdown; the SDK emits the seven raw ABI exports
@@ -34,14 +36,14 @@
 //
 //       #include "sneeze.h"
 //
-//       void Instance_Open (HFABRIC twFabricIx)
+//       void Instance_Open (HOST* pHost)
 //       {
-//          Console_Log (twFabricIx, "hello from wasm");
+//          Console_Log (pHost, "hello from wasm");
 //
 //          HMAPOBJECT pObject = MapObject_Physical ();
 //          MapObject_Name      (pObject, "Stool");
 //          MapObject_Reference (pObject, "assets/Stool.glb");
-//          Scene_Node_Root (twFabricIx, pObject);
+//          Fabric_Node_Root (pHost, pObject);
 //          MapObject_Free (pObject);
 //       }
 //
@@ -61,40 +63,50 @@ extern "C" {
 #endif
 
 // ---------------------------------------------------------------------------
+// HOST - the guest-SDK root handle. It wraps the u64 fabric index the wire
+// formats call twFabricIx; the SDK allocates one per fabric at Open, keeps it
+// stable across callbacks, and frees it at Close. Every subsystem call takes a
+// HOST* so C matches the pHost handle used by the C++ and Rust SDKs. Treat it as
+// opaque - do not read twFabricIx directly.
+// ---------------------------------------------------------------------------
+
+typedef struct { uint64_t twFabricIx; } HOST;
+
+// ---------------------------------------------------------------------------
 // INSTANCE - the lifecycle a guest module implements. Define any subset; each
 // has a do-nothing weak default in the SDK, so you override only what you use.
 // The SDK's own exports (Alloc/Free/Notify/Init/Open/Close/Shutdown) call
 // these. Because one WASM instance can serve several fabrics at once, key any
-// per-fabric state you retain by the HFABRIC value.
+// per-fabric state you retain by the HOST* value (stable for that fabric).
 // ---------------------------------------------------------------------------
 
 void Instance_Init     (void);                       // module loaded, before any fabric
-void Instance_Open     (HFABRIC twFabricIx);         // a fabric opened
-void Instance_Close    (HFABRIC twFabricIx);         // a fabric closed
+void Instance_Open     (HOST* pHost);                // a fabric opened
+void Instance_Close    (HOST* pHost);                // a fabric closed
 void Instance_Shutdown (void);                       // module unloading
 
 // A timer armed via Timer_Set / Timer_Interval fired. twTimerIx is the id that
 // arming returned; qwParam is the cookie passed when arming. Weak default: ignore.
-void Instance_Timer    (HFABRIC twFabricIx, uint64_t twTimerIx, uint64_t qwParam);
+void Instance_Timer    (HOST* pHost, uint64_t twTimerIx, uint64_t qwParam);
 
 // ---------------------------------------------------------------------------
 // CONSOLE - developer console, forwarded to the container's log stream.
 // ---------------------------------------------------------------------------
 
-void Console_Log             (HFABRIC twFabricIx, const char* sText);
-void Console_Debug           (HFABRIC twFabricIx, const char* sText);
-void Console_Info            (HFABRIC twFabricIx, const char* sText);
-void Console_Warn            (HFABRIC twFabricIx, const char* sText);
-void Console_Error           (HFABRIC twFabricIx, const char* sText);
-void Console_Group           (HFABRIC twFabricIx, const char* sText);
-void Console_Group_Collapsed (HFABRIC twFabricIx, const char* sText);
-void Console_Count           (HFABRIC twFabricIx, const char* sText);
-void Console_Count_Reset     (HFABRIC twFabricIx, const char* sText);
-void Console_Time            (HFABRIC twFabricIx, const char* sText);
-void Console_Time_End        (HFABRIC twFabricIx, const char* sText);
-void Console_Time_Log        (HFABRIC twFabricIx, const char* sText);
-void Console_Assert          (HFABRIC twFabricIx, bool bCondition, const char* sText);
-void Console_Group_End       (HFABRIC twFabricIx);
+void Console_Log             (HOST* pHost, const char* sText);
+void Console_Debug           (HOST* pHost, const char* sText);
+void Console_Info            (HOST* pHost, const char* sText);
+void Console_Warn            (HOST* pHost, const char* sText);
+void Console_Error           (HOST* pHost, const char* sText);
+void Console_Group           (HOST* pHost, const char* sText);
+void Console_Group_Collapsed (HOST* pHost, const char* sText);
+void Console_Count           (HOST* pHost, const char* sText);
+void Console_Count_Reset     (HOST* pHost, const char* sText);
+void Console_Time            (HOST* pHost, const char* sText);
+void Console_Time_End        (HOST* pHost, const char* sText);
+void Console_Time_Log        (HOST* pHost, const char* sText);
+void Console_Assert          (HOST* pHost, bool bCondition, const char* sText);
+void Console_Group_End       (HOST* pHost);
 
 // ---------------------------------------------------------------------------
 // STORAGE - persistent JSON document store, per scope. Values are JSON text in
@@ -103,10 +115,10 @@ void Console_Group_End       (HFABRIC twFabricIx);
 // free(), or NULL for a missing/null value.
 // ---------------------------------------------------------------------------
 
-bool  Storage_Has    (HFABRIC twFabricIx, enum eSNEEZE_ABI_SILO_SCOPE eScope, const char* sPath);
-char* Storage_Get    (HFABRIC twFabricIx, enum eSNEEZE_ABI_SILO_SCOPE eScope, const char* sPath);
-bool  Storage_Set    (HFABRIC twFabricIx, enum eSNEEZE_ABI_SILO_SCOPE eScope, const char* sPath, const char* sJson);
-bool  Storage_Remove (HFABRIC twFabricIx, enum eSNEEZE_ABI_SILO_SCOPE eScope, const char* sPath);
+bool  Storage_Has    (HOST* pHost, enum eSNEEZE_ABI_SILO_SCOPE eScope, const char* sPath);
+char* Storage_Get    (HOST* pHost, enum eSNEEZE_ABI_SILO_SCOPE eScope, const char* sPath);
+bool  Storage_Set    (HOST* pHost, enum eSNEEZE_ABI_SILO_SCOPE eScope, const char* sPath, const char* sJson);
+bool  Storage_Remove (HOST* pHost, enum eSNEEZE_ABI_SILO_SCOPE eScope, const char* sPath);
 
 // ---------------------------------------------------------------------------
 // DATA - the fabric's read-only config "Data" tree. Values are JSON text; an
@@ -115,12 +127,24 @@ bool  Storage_Remove (HFABRIC twFabricIx, enum eSNEEZE_ABI_SILO_SCOPE eScope, co
 // the caller frees with free(), or NULL for a missing/null value.
 // ---------------------------------------------------------------------------
 
-bool  Data_Has (HFABRIC twFabricIx, const char* sPath);
-char* Data_Get (HFABRIC twFabricIx, const char* sPath);
+bool  Data_Has (HOST* pHost, const char* sPath);
+char* Data_Get (HOST* pHost, const char* sPath);
 
 // ---------------------------------------------------------------------------
-// MAPOBJECT builder - fill one in guest memory, then hand it to Scene_Node_Root
-// or Scene_Node_Open. HMAPOBJECT is an opaque handle to a guest-local builder.
+// SERVICES - the fabric's declared services, read-only and on-demand, keyed by
+// service name (the DATA model, one level by name rather than a dotted path). A
+// service object may carry any fields the fabric author chose, so Get returns
+// the named service's whole JSON object as text (malloc'd, NUL-terminated, the
+// caller frees with free(), or NULL for an absent service) for the module to
+// parse itself.
+// ---------------------------------------------------------------------------
+
+bool  Services_Has (HOST* pHost, const char* sName);
+char* Services_Get (HOST* pHost, const char* sName);
+
+// ---------------------------------------------------------------------------
+// MAPOBJECT builder - fill one in guest memory, then hand it to Fabric_Node_Root
+// or Fabric_Node_Open. HMAPOBJECT is an opaque handle to a guest-local builder.
 // MapObject_New / class factories allocate one (self starts as
 // SNEEZE_OBJECTIX_IDENTITY); MapObject_Free releases it.
 // ---------------------------------------------------------------------------
@@ -152,16 +176,41 @@ void MapObject_Properties_Celestial (HMAPOBJECT pObject, float fMass, float fGra
 void MapObject_Properties_Light     (HMAPOBJECT pObject, float fOpeningAngle, float fFalloffAngle, uint32_t dwColor, float fBrightness);
 
 // ---------------------------------------------------------------------------
-// SCENE - node-tree construction on the fabric's container. Node_Root/Node_Map
-// take the fabric; Node_Open reads the parent from the map object's own parent
-// index and Node_Close takes only the node, so both ignore twFabricIx (kept for
-// call-site symmetry with the rest of the fabric-rooted API).
+// SCENE (reserved)
 // ---------------------------------------------------------------------------
 
-HNODE Scene_Node_Root  (HFABRIC twFabricIx, HMAPOBJECT pObject);
-HNODE Scene_Node_Map   (HFABRIC twFabricIx, const char* sPath);
-HNODE Scene_Node_Open  (HFABRIC twFabricIx, HMAPOBJECT pObject);
-bool  Scene_Node_Close (HFABRIC twFabricIx, HNODE qwComposed);
+/*
+bool Scene_Ambient_Get     (HOST* pHost, ...);
+bool Scene_Ambient_Set     (HOST* pHost, ...);
+bool Scene_Directional_Get (HOST* pHost, ...);
+bool Scene_Directional_Set (HOST* pHost, ...);
+bool Scene_Background_Get  (HOST* pHost, ...);
+bool Scene_Background_Set  (HOST* pHost, ...);
+*/
+
+// ---------------------------------------------------------------------------
+// FABRIC - node-tree construction on the fabric's container. The first two hand
+// the fabric to a browser-assigned map service (after which the module no longer
+// mutates its nodes directly); the rest are the guest-assigned node-tree calls.
+// Node_Root/Node_Map_Data take the host; Node_Open reads the parent from the map
+// object's own parent index and Node_Close takes only the node, so both ignore
+// pHost (kept for call-site symmetry with the rest of the fabric-rooted API).
+// Method order matches sneeze_abi.h.
+// ---------------------------------------------------------------------------
+
+// Connect a map service. SNEEZE_MAP_SERVICE is the raw ABI struct, filled by the
+// caller (from its own knowledge, or from Services_Get(name) which it parses).
+// Fabric_Node_Map_Service takes that struct; Fabric_Node_Map_Service_Ex names a
+// service the host reads from the fabric's Services[name] and fills the struct
+// itself. Both return true if the host accepted the connection request.
+typedef SNEEZE_ABI_MAP_SERVICE SNEEZE_MAP_SERVICE;
+
+bool  Fabric_Node_Map_Service    (HOST* pHost, const SNEEZE_MAP_SERVICE* pService);
+bool  Fabric_Node_Map_Service_Ex (HOST* pHost, const char* sName);
+HNODE Fabric_Node_Map_Data       (HOST* pHost, const char* sPath);
+HNODE Fabric_Node_Root           (HOST* pHost, HMAPOBJECT pObject);
+HNODE Fabric_Node_Open           (HOST* pHost, HMAPOBJECT pObject);
+bool  Fabric_Node_Close          (HOST* pHost, HNODE qwComposed);
 
 // ---------------------------------------------------------------------------
 // NODE - a live scene object, mutated by its composed index (HNODE).
@@ -265,17 +314,17 @@ char* Moment_String_Utc (const SNEEZE_MOMENT* pMoment);          // UTC default 
 // scalars (Time/Date) skip the struct; Now fills a fresh MOMENT.
 // ---------------------------------------------------------------------------
 
-int64_t       Chrono_Time (HFABRIC twFabricIx);                  // tm scalar (1/64 s since 1601, UTC)
-int64_t       Chrono_Date (HFABRIC twFabricIx);                  // dt scalar (Unix ms, UTC)
-SNEEZE_MOMENT Chrono_Now  (HFABRIC twFabricIx);                  // "now" as a filled MOMENT
+int64_t       Chrono_Time (HOST* pHost);                  // tm scalar (1/64 s since 1601, UTC)
+int64_t       Chrono_Date (HOST* pHost);                  // dt scalar (Unix ms, UTC)
+SNEEZE_MOMENT Chrono_Now  (HOST* pHost);                  // "now" as a filled MOMENT
 
 // ---------------------------------------------------------------------------
 // PERFORMANCE - the monotonic high-resolution clock (JS performance). Now is a
 // 100 ns count since a per-fabric origin; Origin is the wall MOMENT at that t0.
 // ---------------------------------------------------------------------------
 
-int64_t       Performance_Now    (HFABRIC twFabricIx);           // 100 ns since origin, monotonic
-SNEEZE_MOMENT Performance_Origin (HFABRIC twFabricIx);           // wall MOMENT at t0 (JS timeOrigin)
+int64_t       Performance_Now    (HOST* pHost);           // 100 ns since origin, monotonic
+SNEEZE_MOMENT Performance_Origin (HOST* pHost);           // wall MOMENT at t0 (JS timeOrigin)
 
 // ---------------------------------------------------------------------------
 // TIMER - one-shot (Set) and repeating (Interval) callbacks. Both return a
@@ -283,66 +332,58 @@ SNEEZE_MOMENT Performance_Origin (HFABRIC twFabricIx);           // wall MOMENT 
 // Instance_Timer. nValue is interpreted per eUnit (ticks 1/64 s, ms, or Hertz).
 // ---------------------------------------------------------------------------
 
-uint64_t Timer_Set      (HFABRIC twFabricIx, int32_t nValue, enum eSNEEZE_ABI_TIMER_UNIT eUnit, uint64_t qwParam);
-uint64_t Timer_Interval (HFABRIC twFabricIx, int32_t nValue, enum eSNEEZE_ABI_TIMER_UNIT eUnit, uint64_t qwParam);
-bool     Timer_Clear    (HFABRIC twFabricIx, uint64_t twTimerIx);
+uint64_t Timer_Set      (HOST* pHost, int32_t nValue, enum eSNEEZE_ABI_TIMER_UNIT eUnit, uint64_t qwParam);
+uint64_t Timer_Interval (HOST* pHost, int32_t nValue, enum eSNEEZE_ABI_TIMER_UNIT eUnit, uint64_t qwParam);
+bool     Timer_Clear    (HOST* pHost, uint64_t twTimerIx);
 
 // ---------------------------------------------------------------------------
 // Snapshot views - the immutable Open snapshot, parsed once (privately) before
 // Instance_Open runs. Every getter returns a stable pointer valid until the next
-// Open; a missing field yields an empty string (never NULL). All take HFABRIC
+// Open; a missing field yields an empty string (never NULL). All take HOST*
 // for call-site symmetry; the SDK currently holds one global snapshot (the
 // most-recently-opened fabric), mirroring the Rust SDK.
 // ---------------------------------------------------------------------------
 
 // LOCATION - the launching resource's reference URL, split into parts.
-const char* Location_Href     (HFABRIC twFabricIx);
-const char* Location_Protocol (HFABRIC twFabricIx);
-const char* Location_Host     (HFABRIC twFabricIx);
-const char* Location_Pathname (HFABRIC twFabricIx);
-const char* Location_Origin   (HFABRIC twFabricIx);
+const char* Location_Href     (HOST* pHost);
+const char* Location_Protocol (HOST* pHost);
+const char* Location_Host     (HOST* pHost);
+const char* Location_Pathname (HOST* pHost);
+const char* Location_Origin   (HOST* pHost);
 
 // RESOURCE - the launching resource's identity.
-uint64_t    Resource_Id   (HFABRIC twFabricIx);
-const char* Resource_Name (HFABRIC twFabricIx);
+uint64_t    Resource_Id   (HOST* pHost);
+const char* Resource_Name (HOST* pHost);
 
 // CONTAINER - container identity and trust (Trust is an eSNEEZE_ABI_TRUST value).
-const char* Container_Name                (HFABRIC twFabricIx);
-const char* Container_Organization        (HFABRIC twFabricIx);
-const char* Container_OrganizationHash    (HFABRIC twFabricIx);
-const char* Container_Persona             (HFABRIC twFabricIx);
-const char* Container_PersonaHash         (HFABRIC twFabricIx);
-const char* Container_Fingerprint         (HFABRIC twFabricIx);
-int32_t     Container_Trust               (HFABRIC twFabricIx);
-const char* Container_DisplayName         (HFABRIC twFabricIx);
-const char* Container_DisplayOrganization (HFABRIC twFabricIx);
+const char* Container_Name                (HOST* pHost);
+const char* Container_Organization        (HOST* pHost);
+const char* Container_OrganizationHash    (HOST* pHost);
+const char* Container_Persona             (HOST* pHost);
+const char* Container_PersonaHash         (HOST* pHost);
+const char* Container_Fingerprint         (HOST* pHost);
+int32_t     Container_Trust               (HOST* pHost);
+const char* Container_DisplayName         (HOST* pHost);
+const char* Container_DisplayOrganization (HOST* pHost);
 
 // SIGNATURE - the MSF verification result.
-const char* Signature_Algorithm      (HFABRIC twFabricIx);
-bool        Signature_IsValid        (HFABRIC twFabricIx);
-bool        Signature_IsChainTrusted (HFABRIC twFabricIx);
-bool        Signature_IsChainExpired (HFABRIC twFabricIx);
+const char* Signature_Algorithm      (HOST* pHost);
+bool        Signature_IsValid        (HOST* pHost);
+bool        Signature_IsChainTrusted (HOST* pHost);
+bool        Signature_IsChainExpired (HOST* pHost);
 
 // AGENT - host-supplied identity (a navigator analog).
-const char* Agent_Browser_Name    (HFABRIC twFabricIx);
-const char* Agent_Browser_Version (HFABRIC twFabricIx);
-const char* Agent_Engine_Name     (HFABRIC twFabricIx);
-const char* Agent_Engine_Version  (HFABRIC twFabricIx);
-const char* Agent_Platform        (HFABRIC twFabricIx);
-const char* Agent_Language        (HFABRIC twFabricIx);
-
-// SERVICE - declared services (a name/type/endpoint plus the module names used).
-int32_t     Services_Count        (HFABRIC twFabricIx);
-const char* Service_Name          (HFABRIC twFabricIx, int32_t nIz);
-const char* Service_Type          (HFABRIC twFabricIx, int32_t nIz);
-const char* Service_Endpoint      (HFABRIC twFabricIx, int32_t nIz);
-int32_t     Service_Modules_Count (HFABRIC twFabricIx, int32_t nIz);
-const char* Service_Module        (HFABRIC twFabricIx, int32_t nIzService, int32_t nIzModule);
+const char* Agent_Browser_Name    (HOST* pHost);
+const char* Agent_Browser_Version (HOST* pHost);
+const char* Agent_Engine_Name     (HOST* pHost);
+const char* Agent_Engine_Version  (HOST* pHost);
+const char* Agent_Platform        (HOST* pHost);
+const char* Agent_Language        (HOST* pHost);
 
 // MODULE - declared WASM modules (url + SRI hash).
-int32_t     Modules_Count (HFABRIC twFabricIx);
-const char* Module_Url    (HFABRIC twFabricIx, int32_t nIz);
-const char* Module_Hash   (HFABRIC twFabricIx, int32_t nIz);
+int32_t     Modules_Count (HOST* pHost);
+const char* Module_Url    (HOST* pHost, int32_t nIz);
+const char* Module_Hash   (HOST* pHost, int32_t nIz);
 
 #ifdef __cplusplus
 } // extern "C"
