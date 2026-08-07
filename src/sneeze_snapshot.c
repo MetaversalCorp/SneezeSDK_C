@@ -70,16 +70,6 @@ typedef struct tagSNEEZE_SNAPSHOT_AGENT
 }
 SNEEZE_SNAPSHOT_AGENT;
 
-typedef struct tagSNEEZE_SNAPSHOT_SERVICE
-{
-   char*                                                    sName;
-   char*                                                    sType;
-   char*                                                    sEndpoint;
-   char**                                                   asModule;
-   int32_t                                                  nModule;
-}
-SNEEZE_SNAPSHOT_SERVICE;
-
 typedef struct tagSNEEZE_SNAPSHOT_MODULE
 {
    char*                                                    sUrl;
@@ -93,8 +83,6 @@ typedef struct tagSNEEZE_SNAPSHOT
    SNEEZE_SNAPSHOT_CONTAINER                                 Container;
    SNEEZE_SNAPSHOT_SIGNATURE                                 Signature;
    SNEEZE_SNAPSHOT_AGENT                                     Agent;
-   SNEEZE_SNAPSHOT_SERVICE*                                  aService;
-   int32_t                                                  nService;
    SNEEZE_SNAPSHOT_MODULE*                                   aModule;
    int32_t                                                  nModule;
 
@@ -320,59 +308,6 @@ static void Container_Displays (SNEEZE_SNAPSHOT* pStore)
    pStore->sContainer_DisplayOrganization = Dup_String (sOrg);
 }
 
-static void Services_Parse (SNEEZE_SNAPSHOT* pStore, const SNEEZE_JSON* pRoot)
-{
-   const SNEEZE_JSON* pServices = Json_Member (pRoot, "Services");
-   int32_t            nService  = Json_Length (pServices);
-
-   if (nService > 0)
-   {
-      SNEEZE_SNAPSHOT_SERVICE* aService = (SNEEZE_SNAPSHOT_SERVICE*) calloc ((size_t) nService, sizeof (SNEEZE_SNAPSHOT_SERVICE));
-
-      if (aService != NULL)
-      {
-         int32_t nIz = 0;
-
-         while (nIz < nService)
-         {
-            const SNEEZE_JSON* pService = Json_Index (pServices, nIz);
-            const SNEEZE_JSON* pModules = Json_Member (pService, "aModules");
-            int32_t            nModule  = Json_Length (pModules);
-
-            aService[nIz].sName     = Member_String (pService, "sName");
-            aService[nIz].sType     = Member_String (pService, "sType");
-            aService[nIz].sEndpoint = Member_String (pService, "sEndpoint");
-            aService[nIz].asModule  = NULL;
-            aService[nIz].nModule   = 0;
-
-            if (nModule > 0)
-            {
-               char** asModule = (char**) calloc ((size_t) nModule, sizeof (char*));
-
-               if (asModule != NULL)
-               {
-                  int32_t nIzModule = 0;
-
-                  while (nIzModule < nModule)
-                  {
-                     asModule[nIzModule] = Dup_String (Json_As_String (Json_Index (pModules, nIzModule)));
-                     nIzModule++;
-                  }
-
-                  aService[nIz].asModule = asModule;
-                  aService[nIz].nModule  = nModule;
-               }
-            }
-
-            nIz++;
-         }
-
-         pStore->aService = aService;
-         pStore->nService = nService;
-      }
-   }
-}
-
 static void Modules_Parse (SNEEZE_SNAPSHOT* pStore, const SNEEZE_JSON* pRoot)
 {
    const SNEEZE_JSON* pModules = Json_Member (pRoot, "Modules");
@@ -437,7 +372,6 @@ static SNEEZE_SNAPSHOT* Snapshot_Build (const SNEEZE_JSON* pRoot)
       pStore->Agent.sPlatform        = Member_String (pAgent, "sPlatform");
       pStore->Agent.sLanguage        = Member_String (pAgent, "sLanguage");
 
-      Services_Parse (pStore, pRoot);
       Modules_Parse  (pStore, pRoot);
 
       Location_Compute   (pStore, Safe (pStore->Resource.sReference));
@@ -473,26 +407,6 @@ static void Snapshot_Free (SNEEZE_SNAPSHOT* pStore)
       free (pStore->Agent.sPlatform);
       free (pStore->Agent.sLanguage);
 
-      while (nIz < pStore->nService)
-      {
-         int32_t nIzModule = 0;
-
-         free (pStore->aService[nIz].sName);
-         free (pStore->aService[nIz].sType);
-         free (pStore->aService[nIz].sEndpoint);
-
-         while (nIzModule < pStore->aService[nIz].nModule)
-         {
-            free (pStore->aService[nIz].asModule[nIzModule]);
-            nIzModule++;
-         }
-         free (pStore->aService[nIz].asModule);
-
-         nIz++;
-      }
-      free (pStore->aService);
-
-      nIz = 0;
       while (nIz < pStore->nModule)
       {
          free (pStore->aModule[nIz].sUrl);
@@ -538,137 +452,55 @@ void Snapshot_Load (int32_t nOffset, int32_t nSize)
 }
 
 // ---------------------------------------------------------------------------
-// Public getters. All accept HFABRIC for call-site symmetry; the SDK holds one
+// Public getters. All accept HOST* for call-site symmetry; the SDK holds one
 // global snapshot (the most-recently-opened fabric), mirroring the Rust SDK.
 // ---------------------------------------------------------------------------
 
-const char* Location_Href     (HFABRIC twFabricIx) { (void) twFabricIx; return Safe (Store ()->sLocation_Href); }
-const char* Location_Protocol (HFABRIC twFabricIx) { (void) twFabricIx; return Safe (Store ()->sLocation_Protocol); }
-const char* Location_Host     (HFABRIC twFabricIx) { (void) twFabricIx; return Safe (Store ()->sLocation_Host); }
-const char* Location_Pathname (HFABRIC twFabricIx) { (void) twFabricIx; return Safe (Store ()->sLocation_Pathname); }
-const char* Location_Origin   (HFABRIC twFabricIx) { (void) twFabricIx; return Safe (Store ()->sLocation_Origin); }
+const char* Location_Href     (HOST* pHost) { (void) pHost; return Safe (Store ()->sLocation_Href); }
+const char* Location_Protocol (HOST* pHost) { (void) pHost; return Safe (Store ()->sLocation_Protocol); }
+const char* Location_Host     (HOST* pHost) { (void) pHost; return Safe (Store ()->sLocation_Host); }
+const char* Location_Pathname (HOST* pHost) { (void) pHost; return Safe (Store ()->sLocation_Pathname); }
+const char* Location_Origin   (HOST* pHost) { (void) pHost; return Safe (Store ()->sLocation_Origin); }
 
-uint64_t Resource_Id (HFABRIC twFabricIx)
+uint64_t Resource_Id (HOST* pHost)
 {
-   (void) twFabricIx;
+   (void) pHost;
 
    return strtoull (Safe (Store ()->Resource.sId), NULL, 10);
 }
 
-const char* Resource_Name (HFABRIC twFabricIx) { (void) twFabricIx; return Safe (Store ()->Resource.sName); }
+const char* Resource_Name (HOST* pHost) { (void) pHost; return Safe (Store ()->Resource.sName); }
 
-const char* Container_Name                (HFABRIC twFabricIx) { (void) twFabricIx; return Safe (Store ()->Container.sContainer); }
-const char* Container_Organization        (HFABRIC twFabricIx) { (void) twFabricIx; return Safe (Store ()->Container.sOrganization); }
-const char* Container_OrganizationHash    (HFABRIC twFabricIx) { (void) twFabricIx; return Safe (Store ()->Container.sOrganizationHash); }
-const char* Container_Persona             (HFABRIC twFabricIx) { (void) twFabricIx; return Safe (Store ()->Container.sPersona); }
-const char* Container_PersonaHash         (HFABRIC twFabricIx) { (void) twFabricIx; return Safe (Store ()->Container.sPersonaHash); }
-const char* Container_Fingerprint         (HFABRIC twFabricIx) { (void) twFabricIx; return Safe (Store ()->Container.sFingerprint); }
-int32_t     Container_Trust               (HFABRIC twFabricIx) { (void) twFabricIx; return Store ()->Container.nTrust; }
-const char* Container_DisplayName         (HFABRIC twFabricIx) { (void) twFabricIx; return Safe (Store ()->sContainer_DisplayName); }
-const char* Container_DisplayOrganization (HFABRIC twFabricIx) { (void) twFabricIx; return Safe (Store ()->sContainer_DisplayOrganization); }
+const char* Container_Name                (HOST* pHost) { (void) pHost; return Safe (Store ()->Container.sContainer); }
+const char* Container_Organization        (HOST* pHost) { (void) pHost; return Safe (Store ()->Container.sOrganization); }
+const char* Container_OrganizationHash    (HOST* pHost) { (void) pHost; return Safe (Store ()->Container.sOrganizationHash); }
+const char* Container_Persona             (HOST* pHost) { (void) pHost; return Safe (Store ()->Container.sPersona); }
+const char* Container_PersonaHash         (HOST* pHost) { (void) pHost; return Safe (Store ()->Container.sPersonaHash); }
+const char* Container_Fingerprint         (HOST* pHost) { (void) pHost; return Safe (Store ()->Container.sFingerprint); }
+int32_t     Container_Trust               (HOST* pHost) { (void) pHost; return Store ()->Container.nTrust; }
+const char* Container_DisplayName         (HOST* pHost) { (void) pHost; return Safe (Store ()->sContainer_DisplayName); }
+const char* Container_DisplayOrganization (HOST* pHost) { (void) pHost; return Safe (Store ()->sContainer_DisplayOrganization); }
 
-const char* Signature_Algorithm      (HFABRIC twFabricIx) { (void) twFabricIx; return Safe (Store ()->Signature.sAlgorithm); }
-bool        Signature_IsValid        (HFABRIC twFabricIx) { (void) twFabricIx; return Store ()->Signature.bSignatureValid; }
-bool        Signature_IsChainTrusted (HFABRIC twFabricIx) { (void) twFabricIx; return Store ()->Signature.bChainTrusted; }
-bool        Signature_IsChainExpired (HFABRIC twFabricIx) { (void) twFabricIx; return Store ()->Signature.bChainExpired; }
+const char* Signature_Algorithm      (HOST* pHost) { (void) pHost; return Safe (Store ()->Signature.sAlgorithm); }
+bool        Signature_IsValid        (HOST* pHost) { (void) pHost; return Store ()->Signature.bSignatureValid; }
+bool        Signature_IsChainTrusted (HOST* pHost) { (void) pHost; return Store ()->Signature.bChainTrusted; }
+bool        Signature_IsChainExpired (HOST* pHost) { (void) pHost; return Store ()->Signature.bChainExpired; }
 
-const char* Agent_Browser_Name    (HFABRIC twFabricIx) { (void) twFabricIx; return Safe (Store ()->Agent.sBrowser_Name); }
-const char* Agent_Browser_Version (HFABRIC twFabricIx) { (void) twFabricIx; return Safe (Store ()->Agent.sBrowser_Version); }
-const char* Agent_Engine_Name     (HFABRIC twFabricIx) { (void) twFabricIx; return Safe (Store ()->Agent.sEngine_Name); }
-const char* Agent_Engine_Version  (HFABRIC twFabricIx) { (void) twFabricIx; return Safe (Store ()->Agent.sEngine_Version); }
-const char* Agent_Platform        (HFABRIC twFabricIx) { (void) twFabricIx; return Safe (Store ()->Agent.sPlatform); }
-const char* Agent_Language        (HFABRIC twFabricIx) { (void) twFabricIx; return Safe (Store ()->Agent.sLanguage); }
+const char* Agent_Browser_Name    (HOST* pHost) { (void) pHost; return Safe (Store ()->Agent.sBrowser_Name); }
+const char* Agent_Browser_Version (HOST* pHost) { (void) pHost; return Safe (Store ()->Agent.sBrowser_Version); }
+const char* Agent_Engine_Name     (HOST* pHost) { (void) pHost; return Safe (Store ()->Agent.sEngine_Name); }
+const char* Agent_Engine_Version  (HOST* pHost) { (void) pHost; return Safe (Store ()->Agent.sEngine_Version); }
+const char* Agent_Platform        (HOST* pHost) { (void) pHost; return Safe (Store ()->Agent.sPlatform); }
+const char* Agent_Language        (HOST* pHost) { (void) pHost; return Safe (Store ()->Agent.sLanguage); }
 
-int32_t Services_Count (HFABRIC twFabricIx) { (void) twFabricIx; return Store ()->nService; }
+int32_t Modules_Count (HOST* pHost) { (void) pHost; return Store ()->nModule; }
 
-const char* Service_Name (HFABRIC twFabricIx, int32_t nIz)
+const char* Module_Url (HOST* pHost, int32_t nIz)
 {
    const SNEEZE_SNAPSHOT* pStore  = Store ();
    const char*            sResult = "";
 
-   (void) twFabricIx;
-
-   if ((nIz >= 0)  &&  (nIz < pStore->nService))
-   {
-      sResult = Safe (pStore->aService[nIz].sName);
-   }
-
-   return sResult;
-}
-
-const char* Service_Type (HFABRIC twFabricIx, int32_t nIz)
-{
-   const SNEEZE_SNAPSHOT* pStore  = Store ();
-   const char*            sResult = "";
-
-   (void) twFabricIx;
-
-   if ((nIz >= 0)  &&  (nIz < pStore->nService))
-   {
-      sResult = Safe (pStore->aService[nIz].sType);
-   }
-
-   return sResult;
-}
-
-const char* Service_Endpoint (HFABRIC twFabricIx, int32_t nIz)
-{
-   const SNEEZE_SNAPSHOT* pStore  = Store ();
-   const char*            sResult = "";
-
-   (void) twFabricIx;
-
-   if ((nIz >= 0)  &&  (nIz < pStore->nService))
-   {
-      sResult = Safe (pStore->aService[nIz].sEndpoint);
-   }
-
-   return sResult;
-}
-
-int32_t Service_Modules_Count (HFABRIC twFabricIx, int32_t nIz)
-{
-   const SNEEZE_SNAPSHOT* pStore  = Store ();
-   int32_t                nResult = 0;
-
-   (void) twFabricIx;
-
-   if ((nIz >= 0)  &&  (nIz < pStore->nService))
-   {
-      nResult = pStore->aService[nIz].nModule;
-   }
-
-   return nResult;
-}
-
-const char* Service_Module (HFABRIC twFabricIx, int32_t nIzService, int32_t nIzModule)
-{
-   const SNEEZE_SNAPSHOT* pStore  = Store ();
-   const char*            sResult = "";
-
-   (void) twFabricIx;
-
-   if ((nIzService >= 0)  &&  (nIzService < pStore->nService))
-   {
-      const SNEEZE_SNAPSHOT_SERVICE* pService = &pStore->aService[nIzService];
-
-      if ((nIzModule >= 0)  &&  (nIzModule < pService->nModule))
-      {
-         sResult = Safe (pService->asModule[nIzModule]);
-      }
-   }
-
-   return sResult;
-}
-
-int32_t Modules_Count (HFABRIC twFabricIx) { (void) twFabricIx; return Store ()->nModule; }
-
-const char* Module_Url (HFABRIC twFabricIx, int32_t nIz)
-{
-   const SNEEZE_SNAPSHOT* pStore  = Store ();
-   const char*            sResult = "";
-
-   (void) twFabricIx;
+   (void) pHost;
 
    if ((nIz >= 0)  &&  (nIz < pStore->nModule))
    {
@@ -678,12 +510,12 @@ const char* Module_Url (HFABRIC twFabricIx, int32_t nIz)
    return sResult;
 }
 
-const char* Module_Hash (HFABRIC twFabricIx, int32_t nIz)
+const char* Module_Hash (HOST* pHost, int32_t nIz)
 {
    const SNEEZE_SNAPSHOT* pStore  = Store ();
    const char*            sResult = "";
 
-   (void) twFabricIx;
+   (void) pHost;
 
    if ((nIz >= 0)  &&  (nIz < pStore->nModule))
    {
