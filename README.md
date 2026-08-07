@@ -1,4 +1,4 @@
-# SneezeC
+# SneezeSDK_C
 
 Sneeze C API - the guest-side C SDK for Sneeze WASM modules, built with
 Emscripten. It is the ergonomic C binding over the canonical ABI
