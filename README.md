@@ -1,6 +1,6 @@
 # SneezeC
 
-Sneeze C Api - the guest-side C SDK for Sneeze WASM modules, built with
+Sneeze C API - the guest-side C SDK for Sneeze WASM modules, built with
 Emscripten. It is the ergonomic C binding over the canonical ABI
 (`sneeze_abi.h`), mirroring the Rust SDK function for function.
 
