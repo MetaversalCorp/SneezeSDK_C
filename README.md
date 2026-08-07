@@ -4,6 +4,50 @@ Sneeze C Api - the guest-side C SDK for Sneeze WASM modules, built with
 Emscripten. It is the ergonomic C binding over the canonical ABI
 (`sneeze_abi.h`), mirroring the Rust SDK function for function.
 
+---
+
+## Prerequisites
+
+You need the following installed before building. Open a terminal and check each one:
+
+| Tool | Purpose | Check command | Minimum version |
+|------|---------|---------------|-----------------|
+| **Git** | Clones this repo and the sibling ABI repo | `git --version` | any |
+| **Emscripten SDK** | Provides `emcc` to compile guest WASM | `emcc --version` | any recent [emsdk](https://emscripten.org) install |
+| **SneezeSDK** (sibling clone) | Supplies the canonical ABI header `sneeze_abi.h` | `dir ..\SneezeSDK\include\sneeze_abi.h` (Windows) or `test -f ../SneezeSDK/include/sneeze_abi.h` | same revision as your engine expects |
+
+If every check succeeds, skip ahead to [Compiling it](#compiling-it). Otherwise, install what is missing:
+
+---
+
+### Git
+
+- **Windows:** Download from [git-scm.com](https://git-scm.com/). Accept defaults. When asked about PATH, choose **Git from the command line and also from 3rd-party software.**
+- **Linux:** `sudo apt install git` (Debian/Ubuntu) or `sudo dnf install git` (Fedora)
+- **macOS:** `xcode-select --install`
+
+---
+
+### Emscripten SDK
+
+Emscripten is the only compiler toolchain used here. The build invokes `emcc` directly (not CMake).
+
+- **All platforms:** Follow [Emscripten download and install](https://emscripten.org/docs/getting_started/downloads.html). Clone `emsdk`, run `emsdk install latest`, then `emsdk activate latest`.
+- **Windows:** After activate, use **emsdk_env.bat** (cmd) or **emsdk_env.ps1** (PowerShell) in the shell where you run `emcc`, or add the activated SDK to PATH permanently as the emsdk docs describe.
+
+Close and reopen your terminal after the first activate so `emcc --version` prints a version.
+
+---
+
+### SneezeSDK (ABI header)
+
+This repo does not vendor `sneeze_abi.h`. Clone the **SneezeSDK** repository beside
+this tree so paths match the compile commands (for example `C:\Dev\RP1\SneezeSDK`
+next to `C:\Dev\RP1\SneezeSDK_C`). The `-I` path in [Compiling it](#compiling-it)
+must reach `include\sneeze_abi.h` in that clone.
+
+---
+
 ## The cstool example
 
 `examples/cstool` is the C version of the "single stool" fabric: a spatial
@@ -74,11 +118,10 @@ fabric, so `Stool.glb` sits under `assets/` beside `cwasm.json`.
 
 ## Compiling it
 
-You need an activated [emsdk](https://emscripten.org) (so `emcc` is on `PATH`).
 This example is built together with the SDK sources into one standalone WASM
-module. The ABI header (`sneeze_abi.h`) comes from the sibling `SneezeSDK` repo;
-the command below assumes the two repos sit side by side (`C:\Dev\RP1\SneezeSDK`
-and `C:\Dev\RP1\SneezeSDK_C`).
+module. Complete [Prerequisites](#prerequisites) first (activated emsdk, sibling
+`SneezeSDK` for `sneeze_abi.h`). The commands below assume the two repos sit
+side by side (`C:\Dev\RP1\SneezeSDK` and `C:\Dev\RP1\SneezeSDK_C`).
 
 From an emsdk-activated shell, run the command from `examples/cstool`. `emcc` is
 the same on every platform; only the shell's line-continuation character differs
