@@ -14,9 +14,12 @@ You need the following installed before building. Open a terminal and check each
 |------|---------|---------------|-----------------|
 | **Git** | Clones this repo and the sibling ABI repo | `git --version` | any |
 | **Emscripten SDK** | Provides `emcc` to compile guest WASM | `emcc --version` | any recent [emsdk](https://emscripten.org) install |
-| **SneezeSDK** (sibling clone) | Supplies the canonical ABI header `sneeze_abi.h` | `dir ..\SneezeSDK\include\sneeze_abi.h` (Windows) or `test -f ../SneezeSDK/include/sneeze_abi.h` | same revision as your engine expects |
+| **SneezeSDK** (sibling clone) | Supplies the canonical ABI header `sneeze_abi.h` | From **this repo's root**: `test -f ../SneezeSDK/include/sneeze_abi.h` (Linux/macOS) or `dir ..\SneezeSDK\include\sneeze_abi.h` (Windows) | same `main` revision as this repo and your engine |
 
 If every check succeeds, skip ahead to [Compiling it](#compiling-it). Otherwise, install what is missing:
+
+**Note:** `include/` in **this** repo holds only `sneeze.h`. Do not copy `sneeze_abi.h`
+here - the compiler finds it via `-I.../SneezeSDK/include`.
 
 ---
 
@@ -32,19 +35,64 @@ If every check succeeds, skip ahead to [Compiling it](#compiling-it). Otherwise,
 
 Emscripten is the only compiler toolchain used here. The build invokes `emcc` directly (not CMake).
 
-- **All platforms:** Follow [Emscripten download and install](https://emscripten.org/docs/getting_started/downloads.html). Clone `emsdk`, run `emsdk install latest`, then `emsdk activate latest`.
+- **All platforms:** Follow [Emscripten download and install](https://emscripten.org/docs/getting_started/downloads.html). Clone `emsdk`, then run **`./emsdk install latest`** (downloads the toolchain - required before activate), **`./emsdk activate latest`**, and load the environment into your shell.
+- **Linux / macOS:** After activate, run `source /path/to/emsdk/emsdk_env.sh` in every new terminal, then use **`emcc -v`** (not `./emcc` from inside the emsdk folder).
 - **Windows:** After activate, use **emsdk_env.bat** (cmd) or **emsdk_env.ps1** (PowerShell) in the shell where you run `emcc`, or add the activated SDK to PATH permanently as the emsdk docs describe.
 
-Close and reopen your terminal after the first activate so `emcc --version` prints a version.
+Close and reopen your terminal after the first install/activate so `emcc --version` prints a version.
+
+If `./emsdk activate latest` reports a tool is **not installed**, run `./emsdk install latest` first.
 
 ---
 
 ### SneezeSDK (ABI header)
 
-This repo does not vendor `sneeze_abi.h`. Clone the **SneezeSDK** repository beside
-this tree so paths match the compile commands (for example `C:\Dev\RP1\SneezeSDK`
-next to `C:\Dev\RP1\SneezeSDK_C`). The `-I` path in [Compiling it](#compiling-it)
-must reach `include\sneeze_abi.h` in that clone.
+This repo does not vendor `sneeze_abi.h`. Clone the **SneezeSDK** repository **beside**
+this tree (same parent directory), not inside it:
+
+```
+RP1/                          (or Dev/RP1/, Linux/RP1/, etc.)
++-- SneezeSDK/                <-- canonical ABI (include/sneeze_abi.h)
++-- SneezeSDK_C/              <-- this repo (include/sneeze.h only)
+    +-- examples/cstool/      <-- run emcc from here
+```
+
+Example layouts:
+
+- Windows: `C:\Dev\RP1\SneezeSDK` next to `C:\Dev\RP1\SneezeSDK_C`
+- WSL: `/mnt/c/Linux/RP1/SneezeSDK` next to `/mnt/c/Linux/RP1/SneezeSDK_C`
+
+Clone (once):
+
+```bash
+cd /path/to/parent          # e.g. /mnt/c/Linux/RP1
+git clone https://github.com/MetaversalCorp/SneezeSDK.git SneezeSDK
+```
+
+Keep **SneezeSDK** and **SneezeSDK_C** on the same branch (usually `main`). After
+pulling either repo, update the sibling:
+
+```bash
+cd ../SneezeSDK && git pull origin main
+cd ../SneezeSDK_C && git pull origin main
+```
+
+Verify the ABI matches what this SDK expects (from the **SneezeSDK_C** root):
+
+```bash
+test -f ../SneezeSDK/include/sneeze_abi.h && echo "sneeze_abi.h OK"
+grep -q SNEEZE_ABI_MAP_SERVICE ../SneezeSDK/include/sneeze_abi.h && echo "ABI revision OK"
+```
+
+If the second check fails, your **SneezeSDK** clone is too old (`git pull origin main`
+in `../SneezeSDK`). A stale ABI produces errors such as `unknown type name
+'SNEEZE_ABI_MAP_SERVICE'` even when `-I.../SneezeSDK/include` is correct.
+
+**SneezeSDK_CS** and **Sneeze** are different trees - they do not supply `sneeze_abi.h`
+for this build.
+
+The `-I` path in [Compiling it](#compiling-it) must reach `include/sneeze_abi.h` in
+that **SneezeSDK** clone.
 
 ---
 
@@ -123,14 +171,22 @@ module. Complete [Prerequisites](#prerequisites) first (activated emsdk, sibling
 `SneezeSDK` for `sneeze_abi.h`). The commands below assume the two repos sit
 side by side (`C:\Dev\RP1\SneezeSDK` and `C:\Dev\RP1\SneezeSDK_C`).
 
-From an emsdk-activated shell, run the command from `examples/cstool`. `emcc` is
-the same on every platform; only the shell's line-continuation character differs
-(`^` on Windows `cmd`, `\` on macOS/Linux). In PowerShell, use one line (or `` ` ``
-at the end of each line); `^` does not continue lines.
+From an emsdk-activated shell, **`cd` into `examples/cstool`** and create the output
+folder if needed (`mkdir -p wasm` on Linux/macOS). The paths in the commands below
+are relative to that directory - running `emcc` from the repo root will fail with
+**No such file or directory** on the source files.
+
+`emcc` is the same on every platform; only the shell's line-continuation character
+differs (`^` on Windows `cmd`, `\` on macOS/Linux). In PowerShell, use one line (or
+`` ` `` at the end of each line); `^` does not continue lines.
+
+The build produces one **`wasm/module_c.wasm`** artifact. WASM is portable - the
+same file runs on Windows, macOS, and Linux hosts.
 
 Windows (PowerShell, from `examples/cstool`):
 
 ```powershell
+New-Item -ItemType Directory -Force wasm | Out-Null
 emcc -std=c11 -Os -Wno-address-of-packed-member -I..\..\include -I..\..\src -I..\..\..\SneezeSDK\include -sSTANDALONE_WASM -sWASM_BIGINT --no-entry -sERROR_ON_UNDEFINED_SYMBOLS=0 -sMALLOC=emmalloc ..\..\src\sneeze_ffi.c ..\..\src\sneeze_json.c ..\..\src\sneeze_snapshot.c ..\..\src\sneeze_mapobject.c ..\..\src\sneeze_objects.c ..\..\src\sneeze_moment.c ..\..\src\sneeze_instance.c src\module.c -o wasm\module_c.wasm
 ```
 
@@ -146,9 +202,18 @@ emcc -std=c11 -Os -Wno-address-of-packed-member ^
      src\module.c -o wasm\module_c.wasm
 ```
 
-macOS / Linux (`bash`):
+macOS / Linux (`bash`, from `examples/cstool`):
+
+One line:
 
 ```bash
+mkdir -p wasm && emcc -std=c11 -Os -Wno-address-of-packed-member -I../../include -I../../src -I../../../SneezeSDK/include -sSTANDALONE_WASM -sWASM_BIGINT --no-entry -sERROR_ON_UNDEFINED_SYMBOLS=0 -sMALLOC=emmalloc ../../src/sneeze_ffi.c ../../src/sneeze_json.c ../../src/sneeze_snapshot.c ../../src/sneeze_mapobject.c ../../src/sneeze_objects.c ../../src/sneeze_moment.c ../../src/sneeze_instance.c src/module.c -o wasm/module_c.wasm
+```
+
+Or split across lines:
+
+```bash
+mkdir -p wasm
 emcc -std=c11 -Os -Wno-address-of-packed-member \
      -I../../include -I../../src -I../../../SneezeSDK/include \
      -sSTANDALONE_WASM -sWASM_BIGINT --no-entry \
@@ -160,8 +225,9 @@ emcc -std=c11 -Os -Wno-address-of-packed-member \
 
 Both write `wasm/module_c.wasm`. Key flags:
 
-- `-I..\..\include` finds `sneeze.h`; `-I..\..\src` finds the SDK's internal
-  headers; `-I..\..\..\SneezeSDK\include` finds the ABI header `sneeze_abi.h`.
+- `-I../../include` finds `sneeze.h` (this repo); `-I../../src` finds the SDK's
+  internal headers; `-I../../../SneezeSDK/include` finds the sibling ABI header
+  `sneeze_abi.h`.
 - `-sWASM_BIGINT` keeps the ABI's `i64` values (fabric handle, node index, the
   `Call` return) native across the boundary instead of splitting them.
 - `--no-entry` / `-sSTANDALONE_WASM` build a reactor module with no `main`; the
