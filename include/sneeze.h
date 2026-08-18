@@ -57,10 +57,26 @@
 #include <stdbool.h>
 
 #include "sneeze_abi.h"
+#include "sneeze_version.h"
 
 #ifdef __cplusplus
 extern "C" {
 #endif
+
+// ---------------------------------------------------------------------------
+// VERSION - this SDK's own release version, from sneeze_version.h. Distinct
+// from SNEEZE_ABI_VERSION (sneeze_abi.h), which versions the wire framing and
+// moves only on a breaking packet-format change. Use the macros to compile
+// against a minimum, and getSDKVersion for a printable string:
+//
+//    #if SNEEZE_SDK_VERSION_MAJOR >= 1
+//    Console_Log (pHost, getSDKVersion ());
+//
+// The returned pointer is a string literal with static storage - never free
+// it. A build may override the version; see sneeze_version.h.
+// ---------------------------------------------------------------------------
+
+const char* getSDKVersion (void);
 
 // ---------------------------------------------------------------------------
 // HOST - the guest-SDK root handle. It wraps the u64 fabric index the wire

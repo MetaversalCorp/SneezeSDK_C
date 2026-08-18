@@ -18,7 +18,8 @@
 // uses (the C twin of the Rust INSTANCE trait defaults + instance! macro). Alloc
 // and Free let the host place bytes into guest memory (the Open snapshot, and
 // later event packets); Notify is the host -> guest event entry point (inert
-// until node events land).
+// until node events land). getSDKVersion lives here too, as the SDK's own
+// identity rather than any one subsystem's.
 
 #include <stdlib.h>
 #include <stdint.h>
@@ -28,6 +29,16 @@
 #include "sneeze.h"
 #include "sneeze_abi.h"
 #include "sneeze_snapshot.h"
+
+// ---------------------------------------------------------------------------
+// SDK version. A compile-time constant from sneeze_version.h, handed out as a
+// function so a module can log it without stringifying the macros itself.
+// ---------------------------------------------------------------------------
+
+const char* getSDKVersion (void)
+{
+   return SNEEZE_SDK_VERSION_STRING;
+}
 
 // ---------------------------------------------------------------------------
 // Runtime init. Emscripten puts C runtime setup (including emmalloc) in
