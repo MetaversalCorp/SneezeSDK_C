@@ -417,12 +417,12 @@ framing and moves only on a breaking packet-format change. See
 [Versioning](#versioning).
 
 ```c
-const char* getSDKVersion (void);        // "0.1.0" - a literal, never free it
+const char* getSDKVersion (void);        // "0.2.0" - a literal, never free it
 
 #define SNEEZE_SDK_VERSION_MAJOR   0
 #define SNEEZE_SDK_VERSION_MINOR   1
 #define SNEEZE_SDK_VERSION_PATCH   0
-#define SNEEZE_SDK_VERSION_STRING  "0.1.0"
+#define SNEEZE_SDK_VERSION_STRING  "0.2.0"
 ```
 
 ### Instance
@@ -436,6 +436,12 @@ void Instance_Open     (HOST* pHost);
 void Instance_Close    (HOST* pHost);
 void Instance_Shutdown (void);
 void Instance_Timer    (HOST* pHost, uint64_t twTimerIx, uint64_t qwParam);
+void Instance_Request  (HOST* pHost, HREQUEST hRequest, bool bSuccess);
+
+void Instance_Socket_Opened   (HOST* pHost, HSOCKET hSocket);
+void Instance_Socket_Received (HOST* pHost, HSOCKET hSocket, bool bBinary, int64_t nSize);
+void Instance_Socket_Failed   (HOST* pHost, HSOCKET hSocket);
+void Instance_Socket_Closed   (HOST* pHost, HSOCKET hSocket, int32_t wCode, bool bClean);
 ```
 
 ### Console
@@ -658,6 +664,160 @@ uint64_t Timer_Interval (HOST* pHost, int32_t nValue, enum eSNEEZE_ABI_TIMER_UNI
 bool     Timer_Clear    (HOST* pHost, uint64_t twTimerIx);
 ```
 
+### Network
+
+See SneezeSDK `docs/api/NETWORK.md`. Opens one HTTP exchange as an `HREQUEST`
+(0 = the host refused). The URL is resolved host-side against the fabric's own
+URL, so `"api/state"` means the fabric's folder. The `_Ex` form pins the response
+to a subresource-integrity hash (`"sha256-<hex>"`).
+
+It also opens one WebSocket connection as an `HSOCKET` (0 = the host refused). A
+socket URL is **not** resolved - it must be an absolute `ws://` or `wss://` URL,
+the rule the browser's `WebSocket` constructor applies. The `_Ex` form offers
+subprotocols, comma-separated in order of preference.
+
+```c
+HREQUEST Network_Request_Open    (HOST* pHost, enum eSNEEZE_ABI_REQUEST_VERB eVerb, const char* sUrl);
+HREQUEST Network_Request_Open_Ex (HOST* pHost, enum eSNEEZE_ABI_REQUEST_VERB eVerb, const char* sUrl, const char* sIntegrity);
+
+HSOCKET  Network_Socket_Open     (HOST* pHost, const char* sUrl);
+HSOCKET  Network_Socket_Open_Ex  (HOST* pHost, const char* sUrl, const char* sProtocol);
+```
+
+### Request
+
+See SneezeSDK `docs/api/REQUEST.md`. An `XMLHttpRequest` analog: configure, send,
+then read the answer from `Instance_Request`. Configuration must precede the
+send, the send happens once per handle, and `Request_Close` is the mirror of
+`Network_Request_Open` - the guest owns the handle, so an unclosed request keeps
+its response buffered host-side for the fabric's life.
+
+`bSuccess` on the callback is **not** the HTTP status: a 404 arrives with
+`bSuccess` true and `Request_Status` 404. Only a transport failure (DNS,
+connection, timeout, failed integrity check, oversized body) sets it false, and
+then `Request_Error` says why. A `GET` is cached; every other verb is not.
+
+The `char*` getters return a malloc'd, NUL-terminated string the caller frees
+with `free()`, or `NULL` when there is nothing to report. `Request_Body` returns
+a malloc'd buffer and writes its length to `pnSize`.
+
+```c
+bool Request_Header_Set  (HREQUEST hRequest, const char* sName, const char* sValue);
+bool Request_Timeout_Set (HREQUEST hRequest, int32_t nMilli);
+
+bool Request_Send        (HREQUEST hRequest);
+bool Request_Send_Text   (HREQUEST hRequest, const char* sText);
+bool Request_Send_Bytes  (HREQUEST hRequest, const uint8_t* aByte, int32_t nSize);
+
+bool Request_Abort       (HREQUEST hRequest);
+bool Request_Close       (HREQUEST hRequest);
+
+enum eSNEEZE_ABI_REQUEST_STATE Request_State (HREQUEST hRequest);
+
+int32_t  Request_Status       (HREQUEST hRequest);
+char*    Request_Status_Text  (HREQUEST hRequest);
+char*    Request_Url          (HREQUEST hRequest);
+char*    Request_Header       (HREQUEST hRequest, const char* sName);
+char*    Request_Header_All   (HREQUEST hRequest);
+uint8_t* Request_Body         (HREQUEST hRequest, int32_t* pnSize);
+char*    Request_Text         (HREQUEST hRequest);
+int64_t  Request_Size         (HREQUEST hRequest);
+char*    Request_Content_Type (HREQUEST hRequest);
+char*    Request_Error        (HREQUEST hRequest);
+bool     Request_IsCached     (HREQUEST hRequest);
+bool     Request_IsValid      (HREQUEST hRequest);
+```
+
+```c
+void Instance_Open (HOST* pHost)
+{
+   HREQUEST hRequest = Network_Request_Open (pHost, kSNEEZE_ABI_REQUEST_VERB_GET, "api/state");
+
+   Request_Send (hRequest);
+}
+
+void Instance_Request (HOST* pHost, HREQUEST hRequest, bool bSuccess)
+{
+   if (bSuccess  &&  Request_Status (hRequest) == 200)
+   {
+      char* sText = Request_Text (hRequest);
+
+      if (sText != NULL)
+      {
+         Console_Log (pHost, sText);
+         free (sText);
+      }
+   }
+
+   Request_Close (hRequest);
+}
+```
+
+### Socket
+
+See SneezeSDK `docs/api/SOCKET.md`. A `WebSocket` analog, driven by four
+callbacks rather than one. Three things differ from a request. You cannot send
+until `Instance_Socket_Opened` fires. Every `Instance_Socket_Received` owes a
+`Socket_Recv` - the callback says a message is waiting and how big it is, not what
+it holds, and a message you never take stays queued until the bounded queue
+overflows (after which messages are dropped and `Socket_Error` says so). And two
+calls end a socket: `Socket_Close` ends the connection and leaves the handle
+readable, while `Socket_Free` is the mirror of `Network_Socket_Open` and retires
+the handle.
+
+`Instance_Socket_Failed` is always followed by `Instance_Socket_Closed` with code
+1006, because a failure means no closing handshake happened.
+
+The `char*` getters and `Socket_Recv` follow the same ownership rule as the
+request getters: malloc'd, freed by the caller with `free()`, `NULL` when there is
+nothing to report.
+
+```c
+bool Socket_Send_Text  (HSOCKET hSocket, const char* sText);
+bool Socket_Send_Bytes (HSOCKET hSocket, const uint8_t* aByte, int32_t nSize);
+
+bool Socket_Close      (HSOCKET hSocket, int32_t wCode, const char* sReason);
+bool Socket_Free       (HSOCKET hSocket);
+
+enum eSNEEZE_ABI_SOCKET_STATE Socket_State (HSOCKET hSocket);
+
+uint8_t* Socket_Recv      (HSOCKET hSocket, int32_t* pnSize);
+char*    Socket_Recv_Text (HSOCKET hSocket);
+int64_t  Socket_Buffered  (HSOCKET hSocket);
+char*    Socket_Url       (HSOCKET hSocket);
+char*    Socket_Protocol  (HSOCKET hSocket);
+char*    Socket_Error     (HSOCKET hSocket);
+bool     Socket_IsValid   (HSOCKET hSocket);
+```
+
+```c
+void Instance_Open (HOST* pHost)
+{
+   Network_Socket_Open (pHost, "wss://example.com/chat");
+}
+
+void Instance_Socket_Opened (HOST* pHost, HSOCKET hSocket)
+{
+   Socket_Send_Text (hSocket, "{\"join\":\"lobby\"}");
+}
+
+void Instance_Socket_Received (HOST* pHost, HSOCKET hSocket, bool bBinary, int64_t nSize)
+{
+   char* sText = Socket_Recv_Text (hSocket);
+
+   if (sText != NULL)
+   {
+      Console_Log (pHost, sText);
+      free (sText);
+   }
+}
+
+void Instance_Socket_Closed (HOST* pHost, HSOCKET hSocket, int32_t wCode, bool bClean)
+{
+   Socket_Free (hSocket);
+}
+```
+
 ### Snapshot views
 
 See SneezeSDK `docs/api/SNAPSHOT.md`. Parsed once, privately, before
@@ -759,7 +919,7 @@ Two versions travel with a module, on separate axes:
 
 void Instance_Open (HOST* pHost)
 {
-   Console_Log (pHost, getSDKVersion ());        // "0.1.0"
+   Console_Log (pHost, getSDKVersion ());        // "0.2.0"
 
 #if SNEEZE_SDK_VERSION_MAJOR >= 1
    // compile-time branch on the SDK release

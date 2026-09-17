@@ -155,6 +155,41 @@ __attribute__ ((weak)) void Instance_Timer (HOST* pHost, uint64_t twTimerIx, uin
    (void) qwParam;
 }
 
+__attribute__ ((weak)) void Instance_Request (HOST* pHost, HREQUEST hRequest, bool bSuccess)
+{
+   (void) pHost;
+   (void) hRequest;
+   (void) bSuccess;
+}
+
+__attribute__ ((weak)) void Instance_Socket_Opened (HOST* pHost, HSOCKET hSocket)
+{
+   (void) pHost;
+   (void) hSocket;
+}
+
+__attribute__ ((weak)) void Instance_Socket_Received (HOST* pHost, HSOCKET hSocket, bool bBinary, int64_t nSize)
+{
+   (void) pHost;
+   (void) hSocket;
+   (void) bBinary;
+   (void) nSize;
+}
+
+__attribute__ ((weak)) void Instance_Socket_Failed (HOST* pHost, HSOCKET hSocket)
+{
+   (void) pHost;
+   (void) hSocket;
+}
+
+__attribute__ ((weak)) void Instance_Socket_Closed (HOST* pHost, HSOCKET hSocket, int32_t wCode, bool bClean)
+{
+   (void) pHost;
+   (void) hSocket;
+   (void) wCode;
+   (void) bClean;
+}
+
 // --- Memory + event exports. ---
 
 __attribute__ ((export_name ("Alloc")))
@@ -190,7 +225,8 @@ void Sneeze_Export_Free (int32_t nOffset, int32_t nSize)
 // Decode a host -> guest Notify packet and dispatch to the matching Instance_*
 // hook, so a module only ever sees a typed event. Unknown events are inert
 // (forward-compatible: a new host event an old module has no hook for is
-// silently dropped). Today the one event is TIMER_FIRED.
+// silently dropped). An event naming a fabric this module is not currently
+// serving is dropped too, so a hook never receives a NULL HOST.
 __attribute__ ((export_name ("Notify")))
 int64_t Sneeze_Export_Notify (int32_t nOffset, int32_t nSize)
 {
@@ -222,6 +258,51 @@ int64_t Sneeze_Export_Notify (int32_t nOffset, int32_t nSize)
          if (pHost != NULL)
          {
             Instance_Timer (pHost, twTimerIx, qwParam);
+         }
+      }
+      else if (wType == kSNEEZE_ABI_TYPE_NETWORK  &&  wMethod == kSNEEZE_ABI_METHOD_NETWORK_REQUEST_COMPLETED  &&  nSize >= 8 + 32)
+      {
+         const uint8_t* aPayload    = aByte + 8;
+         uint64_t       twFabricIx  = 0;
+         uint64_t       twRequestIx = 0;
+         uint64_t       bSuccess    = 0;
+
+         memcpy (&twFabricIx,  aPayload +  0, 8);
+         memcpy (&twRequestIx, aPayload +  8, 8);
+         memcpy (&bSuccess,    aPayload + 16, 8);
+
+         HOST* pHost = Host_Find (twFabricIx);
+
+         if (pHost != NULL)
+         {
+            Instance_Request (pHost, (HREQUEST) twRequestIx, bSuccess != 0);
+         }
+      }
+      else if (wType == kSNEEZE_ABI_TYPE_NETWORK  &&  nSize >= 8 + 32)
+      {
+         const uint8_t* aPayload   = aByte + 8;
+         uint64_t       twFabricIx = 0;
+         uint64_t       twSocketIx = 0;
+         uint64_t       qwA        = 0;
+         uint64_t       qwB        = 0;
+
+         memcpy (&twFabricIx, aPayload +  0, 8);
+         memcpy (&twSocketIx, aPayload +  8, 8);
+         memcpy (&qwA,        aPayload + 16, 8);
+         memcpy (&qwB,        aPayload + 24, 8);
+
+         HOST* pHost = Host_Find (twFabricIx);
+
+         if (pHost != NULL)
+         {
+            switch (wMethod)
+            {
+               case kSNEEZE_ABI_METHOD_NETWORK_SOCKET_OPENED:   Instance_Socket_Opened   (pHost, (HSOCKET) twSocketIx); break;
+               case kSNEEZE_ABI_METHOD_NETWORK_SOCKET_RECEIVED: Instance_Socket_Received (pHost, (HSOCKET) twSocketIx, qwA != 0, (int64_t) qwB); break;
+               case kSNEEZE_ABI_METHOD_NETWORK_SOCKET_FAILED:   Instance_Socket_Failed   (pHost, (HSOCKET) twSocketIx); break;
+               case kSNEEZE_ABI_METHOD_NETWORK_SOCKET_CLOSED:   Instance_Socket_Closed   (pHost, (HSOCKET) twSocketIx, (int32_t) qwA, qwB != 0); break;
+               default: break;
+            }
          }
       }
    }

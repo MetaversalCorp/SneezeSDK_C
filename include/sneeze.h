@@ -24,11 +24,13 @@
 // The object model is rooted at a HOST. The engine hands your Instance_Open a
 // HOST* (persistent for that fabric's lifetime, allocated at Open and freed at
 // Close); from it you reach the singleton subsystems (Console_*, Storage_*,
-// Data_*, Services_*) and the node-tree API (Fabric_*), plus the immutable Open
-// snapshot (Location_*, Resource_*, Container_*, Signature_*, Agent_*, Modules).
-// Nodes are many per fabric, so an HNODE carries its own composed index and is
-// mutated by it. Builders are HMAPOBJECT handles filled with MapObject_* then
-// handed to Fabric_Node_Root / Fabric_Node_Open.
+// Data_*, Services_*, Network_*) and the node-tree API (Fabric_*), plus the
+// immutable Open snapshot (Location_*, Resource_*, Container_*, Signature_*,
+// Agent_*, Modules). Nodes are many per fabric, so an HNODE carries its own
+// composed index and is mutated by it; a request is likewise many per fabric, so
+// an HREQUEST carries its own handle and is read through Request_*. Builders are
+// HMAPOBJECT handles filled with MapObject_* then handed to Fabric_Node_Root /
+// Fabric_Node_Open.
 //
 // You implement the lifecycle by defining any of Instance_Init / Instance_Open /
 // Instance_Close / Instance_Shutdown; the SDK emits the seven raw ABI exports
@@ -104,6 +106,24 @@ void Instance_Shutdown (void);                       // module unloading
 // A timer armed via Timer_Set / Timer_Interval fired. twTimerIx is the id that
 // arming returned; qwParam is the cookie passed when arming. Weak default: ignore.
 void Instance_Timer    (HOST* pHost, uint64_t twTimerIx, uint64_t qwParam);
+
+// A request sent via Request_Send finished. bSuccess distinguishes a completed
+// exchange from a transport failure - it is NOT the HTTP status, so a 404 arrives
+// with bSuccess true and Request_Status == 404. Read the response through
+// hRequest, then Request_Close it (the guest owns the handle). Weak default:
+// ignore, which leaks the handle, so define it if you send requests.
+void Instance_Request  (HOST* pHost, HREQUEST hRequest, bool bSuccess);
+
+// A socket opened via Network_Socket_Open changed state. These are the browser's
+// four WebSocket events: onopen, onmessage, onerror, onclose.
+// Instance_Socket_Received says a message is waiting and how big it is; take it
+// with Socket_Recv or Socket_Recv_Text, or it stays queued. Instance_Socket_Failed
+// is always followed by Instance_Socket_Closed with wCode 1006, because a failure
+// means no closing handshake happened. Weak defaults: ignore.
+void Instance_Socket_Opened   (HOST* pHost, HSOCKET hSocket);
+void Instance_Socket_Received (HOST* pHost, HSOCKET hSocket, bool bBinary, int64_t nSize);
+void Instance_Socket_Failed   (HOST* pHost, HSOCKET hSocket);
+void Instance_Socket_Closed   (HOST* pHost, HSOCKET hSocket, int32_t wCode, bool bClean);
 
 // ---------------------------------------------------------------------------
 // CONSOLE - developer console, forwarded to the container's log stream.
@@ -351,6 +371,110 @@ SNEEZE_MOMENT Performance_Origin (HOST* pHost);           // wall MOMENT at t0 (
 uint64_t Timer_Set      (HOST* pHost, int32_t nValue, enum eSNEEZE_ABI_TIMER_UNIT eUnit, uint64_t qwParam);
 uint64_t Timer_Interval (HOST* pHost, int32_t nValue, enum eSNEEZE_ABI_TIMER_UNIT eUnit, uint64_t qwParam);
 bool     Timer_Clear    (HOST* pHost, uint64_t twTimerIx);
+
+// ---------------------------------------------------------------------------
+// NETWORK - the fabric's window onto the network. Request_Open returns an
+// HREQUEST (0 = refused) naming one HTTP exchange, shaped like the browser's
+// XMLHttpRequest: configure it, send it, and read the answer when
+// Instance_Request fires.
+//
+// A URL is resolved against the fabric's own URL, exactly like a node's resource
+// or a module reference, so "api/state" means the fabric's folder and
+// "/api/state" means the host root. The _Ex form additionally pins the response
+// to a subresource-integrity hash ("sha256-<hex>"), failing the request if the
+// bytes do not match. A GET is cached like any other engine fetch; every other
+// verb bypasses the cache.
+//
+// Socket_Open returns an HSOCKET (0 = refused) naming one WebSocket connection.
+// Unlike a request URL, a socket URL is not resolved: it must be an absolute
+// ws:// or wss:// URL, the same rule the browser's WebSocket constructor
+// applies. The _Ex form offers subprotocols, comma-separated in order of
+// preference.
+// ---------------------------------------------------------------------------
+
+HREQUEST Network_Request_Open    (HOST* pHost, enum eSNEEZE_ABI_REQUEST_VERB eVerb, const char* sUrl);
+HREQUEST Network_Request_Open_Ex (HOST* pHost, enum eSNEEZE_ABI_REQUEST_VERB eVerb, const char* sUrl, const char* sIntegrity);
+
+HSOCKET  Network_Socket_Open     (HOST* pHost, const char* sUrl);
+HSOCKET  Network_Socket_Open_Ex  (HOST* pHost, const char* sUrl, const char* sProtocol);
+
+// ---------------------------------------------------------------------------
+// REQUEST - one HTTP exchange, addressed by its HREQUEST. Request_Close is the
+// mirror of Network_Request_Open and must be called, or the host keeps the
+// response buffered for the fabric's life. Request_Abort stops delivery to this
+// module but leaves the handle alive to be read and closed.
+//
+// Header/Timeout configuration must happen before the send; Send is once per
+// handle, and a body is meaningless on a GET or HEAD. The response getters are
+// meaningful once Instance_Request has fired; before that Request_State reports
+// IDLE or SENDING and the rest read empty or zero.
+//
+// Request_Status_Text / Request_Url / Request_Header / Request_Header_All /
+// Request_Content_Type / Request_Error / Request_Text return a malloc'd,
+// NUL-terminated string the caller frees with free() (NULL if there is nothing
+// to report). Request_Body returns a malloc'd buffer and writes its length to
+// pnSize (NULL, with *pnSize 0, for an empty body).
+// ---------------------------------------------------------------------------
+
+bool Request_Header_Set  (HREQUEST hRequest, const char* sName, const char* sValue);
+bool Request_Timeout_Set (HREQUEST hRequest, int32_t nMilli);
+
+bool Request_Send        (HREQUEST hRequest);
+bool Request_Send_Text   (HREQUEST hRequest, const char* sText);
+bool Request_Send_Bytes  (HREQUEST hRequest, const uint8_t* aByte, int32_t nSize);
+
+bool Request_Abort       (HREQUEST hRequest);
+bool Request_Close       (HREQUEST hRequest);
+
+enum eSNEEZE_ABI_REQUEST_STATE Request_State (HREQUEST hRequest);
+
+int32_t  Request_Status       (HREQUEST hRequest);              // HTTP status, 0 if it never answered
+char*    Request_Status_Text  (HREQUEST hRequest);              // reason phrase for the status
+char*    Request_Url          (HREQUEST hRequest);              // final URL, after redirects
+char*    Request_Header       (HREQUEST hRequest, const char* sName);
+char*    Request_Header_All   (HREQUEST hRequest);              // CRLF-separated "Name: value" lines
+uint8_t* Request_Body         (HREQUEST hRequest, int32_t* pnSize);
+char*    Request_Text         (HREQUEST hRequest);              // body as text (XHR responseText)
+int64_t  Request_Size         (HREQUEST hRequest);
+char*    Request_Content_Type (HREQUEST hRequest);
+char*    Request_Error        (HREQUEST hRequest);              // transport error, NULL on success
+bool     Request_IsCached     (HREQUEST hRequest);
+bool     Request_IsValid      (HREQUEST hRequest);              // false only if the open failed
+
+// ---------------------------------------------------------------------------
+// SOCKET - one WebSocket connection, addressed by its HSOCKET. Two calls end a
+// socket and they are not the same one: Socket_Close runs the closing handshake
+// and leaves the handle readable, so a guest can still ask what the close code
+// was; Socket_Free is the mirror of Network_Socket_Open and must be called, or
+// the host holds the connection for the fabric's life.
+//
+// Sending only works on an OPEN socket - before Instance_Socket_Opened fires it
+// is refused, exactly as the browser throws. Every Instance_Socket_Received must
+// be followed by a Socket_Recv: a message stays queued until it is taken, and a
+// guest that stops taking them eventually overflows the queue, after which
+// messages are dropped and Socket_Error says so.
+//
+// Socket_Recv returns a malloc'd buffer and writes its length to pnSize (NULL,
+// with *pnSize 0, when nothing is waiting). Socket_Recv_Text, Socket_Url,
+// Socket_Protocol and Socket_Error return a malloc'd, NUL-terminated string the
+// caller frees with free() (NULL when there is nothing to report).
+// ---------------------------------------------------------------------------
+
+bool Socket_Send_Text  (HSOCKET hSocket, const char* sText);
+bool Socket_Send_Bytes (HSOCKET hSocket, const uint8_t* aByte, int32_t nSize);
+
+bool Socket_Close      (HSOCKET hSocket, int32_t wCode, const char* sReason);  // 1000 = normal, reason capped at 123 bytes
+bool Socket_Free       (HSOCKET hSocket);
+
+enum eSNEEZE_ABI_SOCKET_STATE Socket_State (HSOCKET hSocket);   // mirrors WebSocket.readyState
+
+uint8_t* Socket_Recv      (HSOCKET hSocket, int32_t* pnSize);
+char*    Socket_Recv_Text (HSOCKET hSocket);
+int64_t  Socket_Buffered  (HSOCKET hSocket);                    // bytes queued but not yet sent
+char*    Socket_Url       (HSOCKET hSocket);
+char*    Socket_Protocol  (HSOCKET hSocket);                    // negotiated subprotocol, NULL if none
+char*    Socket_Error     (HSOCKET hSocket);                    // NULL unless something failed
+bool     Socket_IsValid   (HSOCKET hSocket);                    // false only if the open failed
 
 // ---------------------------------------------------------------------------
 // Snapshot views - the immutable Open snapshot, parsed once (privately) before

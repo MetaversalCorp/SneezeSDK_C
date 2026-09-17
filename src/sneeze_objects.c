@@ -12,7 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-// The typed subsystem surface: CONSOLE, STORAGE, DATA, SERVICES, SCENE, FABRIC, and NODE. Each function packs and sends the matching packet.
+// The typed subsystem surface: CONSOLE, STORAGE, DATA, SERVICES, SCENE, FABRIC, NODE, NETWORK, and REQUEST. Each function packs and sends the matching packet.
 // Mirrors sdk/rust/src/objects.rs.
 
 #include <stdlib.h>
@@ -684,4 +684,486 @@ bool Timer_Clear (HOST* pHost, uint64_t twTimerIx)
    Packet_Write_Qword (&Packet, twTimerIx);
 
    return Packet_Send (&Packet) != 0;
+}
+
+// ---------------------------------------------------------------------------
+// NETWORK - the fabric's window onto the network. Open hands back an HREQUEST
+// (0 = refused); the URL is resolved host-side against the fabric's own URL.
+// ---------------------------------------------------------------------------
+
+HREQUEST Network_Request_Open (HOST* pHost, enum eSNEEZE_ABI_REQUEST_VERB eVerb, const char* sUrl)
+{
+   return Network_Request_Open_Ex (pHost, eVerb, sUrl, "");
+}
+
+HREQUEST Network_Request_Open_Ex (HOST* pHost, enum eSNEEZE_ABI_REQUEST_VERB eVerb, const char* sUrl, const char* sIntegrity)
+{
+   SNEEZE_PACKET Packet;
+
+   Packet_New          (&Packet, kSNEEZE_ABI_TYPE_NETWORK, kSNEEZE_ABI_METHOD_NETWORK_REQUEST_OPEN);
+   Packet_Write_Qword  (&Packet, pHost->twFabricIx);
+   Packet_Write_Number (&Packet, (int32_t) eVerb);
+   Packet_Write_Text   (&Packet, sUrl);
+   Packet_Write_Text   (&Packet, sIntegrity);
+
+   return (HREQUEST) Packet_Send (&Packet);
+}
+
+// ---------------------------------------------------------------------------
+// REQUEST - one HTTP exchange. Every method past the open is addressed by the
+// request handle alone, so the packets are uniform: the handle, then whatever
+// that method needs.
+// ---------------------------------------------------------------------------
+
+// The shape shared by every handle-only scalar read (state/status/size/cached).
+static int64_t Request_Scalar (HREQUEST hRequest, uint16_t wMethod)
+{
+   SNEEZE_PACKET Packet;
+
+   Packet_New         (&Packet, kSNEEZE_ABI_TYPE_NETWORK, wMethod);
+   Packet_Write_Qword (&Packet, hRequest);
+
+   return Packet_Send (&Packet);
+}
+
+// One out-buffer read. sName carries the header name for HEADER_GET and is NULL
+// for every other read, which takes no argument beyond the handle.
+static int64_t Request_Value_Into (HREQUEST hRequest, uint16_t wMethod, const char* sName, uint8_t* aByte, int32_t nSize)
+{
+   SNEEZE_PACKET Packet;
+
+   Packet_New         (&Packet, kSNEEZE_ABI_TYPE_NETWORK, wMethod);
+   Packet_Write_Qword (&Packet, hRequest);
+
+   if (sName != NULL)
+   {
+      Packet_Write_Text (&Packet, sName);
+   }
+
+   Packet_Write_Bytes (&Packet, aByte, nSize);
+
+   return Packet_Send (&Packet);
+}
+
+// The Storage_Get dance: one probe into a small buffer, then one exact re-read if
+// the value did not fit. Every string read this way is header-sized, so the probe
+// almost always wins. Returns a malloc'd, NUL-terminated string, or NULL.
+static char* Request_Value_Get (HREQUEST hRequest, uint16_t wMethod, const char* sName)
+{
+   char*    sResult   = NULL;
+   int32_t  nCapacity = 256;
+   uint8_t* aByte     = (uint8_t*) malloc ((size_t) nCapacity);
+
+   if (aByte != NULL)
+   {
+      int64_t nProbe = Request_Value_Into (hRequest, wMethod, sName, aByte, nCapacity);
+
+      if (nProbe > 0)
+      {
+         int64_t nSizeNeeded = nProbe;
+         bool    bValid      = true;
+
+         if (nSizeNeeded > (int64_t) nCapacity)
+         {
+            uint8_t* aLarger = (uint8_t*) realloc (aByte, (size_t) nSizeNeeded);
+
+            if (aLarger != NULL)
+            {
+               aByte     = aLarger;
+               nCapacity = (int32_t) nSizeNeeded;
+
+               int64_t nAgain = Request_Value_Into (hRequest, wMethod, sName, aByte, nCapacity);
+
+               if (nAgain > 0)
+               {
+                  nSizeNeeded = nAgain;
+               }
+               else
+               {
+                  bValid = false;
+               }
+            }
+            else
+            {
+               bValid = false;
+            }
+         }
+
+         if (bValid)
+         {
+            int32_t nCount = (nSizeNeeded < (int64_t) nCapacity) ? (int32_t) nSizeNeeded : nCapacity;
+            char*   sText  = (char*) malloc ((size_t) nCount + 1);
+
+            if (sText != NULL)
+            {
+               memcpy (sText, aByte, (size_t) nCount);
+               sText[nCount] = '\0';
+               sResult       = sText;
+            }
+         }
+      }
+
+      free (aByte);
+   }
+
+   return sResult;
+}
+
+bool Request_Header_Set (HREQUEST hRequest, const char* sName, const char* sValue)
+{
+   SNEEZE_PACKET Packet;
+
+   Packet_New         (&Packet, kSNEEZE_ABI_TYPE_NETWORK, kSNEEZE_ABI_METHOD_NETWORK_REQUEST_HEADER_SET);
+   Packet_Write_Qword (&Packet, hRequest);
+   Packet_Write_Text  (&Packet, sName);
+   Packet_Write_Text  (&Packet, sValue);
+
+   return Packet_Send (&Packet) != 0;
+}
+
+bool Request_Timeout_Set (HREQUEST hRequest, int32_t nMilli)
+{
+   SNEEZE_PACKET Packet;
+
+   Packet_New          (&Packet, kSNEEZE_ABI_TYPE_NETWORK, kSNEEZE_ABI_METHOD_NETWORK_REQUEST_TIMEOUT_SET);
+   Packet_Write_Qword  (&Packet, hRequest);
+   Packet_Write_Number (&Packet, nMilli);
+
+   return Packet_Send (&Packet) != 0;
+}
+
+static bool Request_Issue (HREQUEST hRequest, const uint8_t* aByte, int32_t nSize)
+{
+   SNEEZE_PACKET Packet;
+
+   Packet_New         (&Packet, kSNEEZE_ABI_TYPE_NETWORK, kSNEEZE_ABI_METHOD_NETWORK_REQUEST_SEND);
+   Packet_Write_Qword (&Packet, hRequest);
+   Packet_Write_Bytes (&Packet, aByte, nSize);
+
+   return Packet_Send (&Packet) != 0;
+}
+
+bool Request_Send (HREQUEST hRequest)
+{
+   return Request_Issue (hRequest, NULL, 0);
+}
+
+bool Request_Send_Text (HREQUEST hRequest, const char* sText)
+{
+   return Request_Issue (hRequest, (const uint8_t*) sText, (sText != NULL) ? (int32_t) strlen (sText) : 0);
+}
+
+bool Request_Send_Bytes (HREQUEST hRequest, const uint8_t* aByte, int32_t nSize)
+{
+   return Request_Issue (hRequest, aByte, nSize);
+}
+
+bool Request_Abort (HREQUEST hRequest)
+{
+   return Request_Scalar (hRequest, kSNEEZE_ABI_METHOD_NETWORK_REQUEST_ABORT) != 0;
+}
+
+bool Request_Close (HREQUEST hRequest)
+{
+   return Request_Scalar (hRequest, kSNEEZE_ABI_METHOD_NETWORK_REQUEST_CLOSE) != 0;
+}
+
+enum eSNEEZE_ABI_REQUEST_STATE Request_State (HREQUEST hRequest)
+{
+   return (enum eSNEEZE_ABI_REQUEST_STATE) Request_Scalar (hRequest, kSNEEZE_ABI_METHOD_NETWORK_REQUEST_STATE);
+}
+
+int32_t Request_Status   (HREQUEST hRequest) { return (int32_t) Request_Scalar (hRequest, kSNEEZE_ABI_METHOD_NETWORK_REQUEST_STATUS); }
+int64_t Request_Size     (HREQUEST hRequest) { return           Request_Scalar (hRequest, kSNEEZE_ABI_METHOD_NETWORK_REQUEST_SIZE); }
+bool    Request_IsCached (HREQUEST hRequest) { return           Request_Scalar (hRequest, kSNEEZE_ABI_METHOD_NETWORK_REQUEST_IS_CACHED) != 0; }
+bool    Request_IsValid  (HREQUEST hRequest) { return hRequest != 0; }
+
+char* Request_Status_Text  (HREQUEST hRequest) { return Request_Value_Get (hRequest, kSNEEZE_ABI_METHOD_NETWORK_REQUEST_STATUS_TEXT,  NULL); }
+char* Request_Url          (HREQUEST hRequest) { return Request_Value_Get (hRequest, kSNEEZE_ABI_METHOD_NETWORK_REQUEST_URL,          NULL); }
+char* Request_Header_All   (HREQUEST hRequest) { return Request_Value_Get (hRequest, kSNEEZE_ABI_METHOD_NETWORK_REQUEST_HEADER_ALL,   NULL); }
+char* Request_Content_Type (HREQUEST hRequest) { return Request_Value_Get (hRequest, kSNEEZE_ABI_METHOD_NETWORK_REQUEST_CONTENT_TYPE, NULL); }
+char* Request_Error        (HREQUEST hRequest) { return Request_Value_Get (hRequest, kSNEEZE_ABI_METHOD_NETWORK_REQUEST_ERROR,        NULL); }
+
+char* Request_Header (HREQUEST hRequest, const char* sName)
+{
+   return Request_Value_Get (hRequest, kSNEEZE_ABI_METHOD_NETWORK_REQUEST_HEADER_GET, sName);
+}
+
+// Bodies are the one read that can be megabytes, so this asks for the size first
+// (a zero-length buffer is a size query the host answers without writing) and
+// then reads it exactly, rather than probing into a small buffer the way the
+// header-sized strings above do.
+uint8_t* Request_Body (HREQUEST hRequest, int32_t* pnSize)
+{
+   uint8_t* aResult = NULL;
+   int32_t  nSize   = 0;
+   int64_t  nNeeded = Request_Value_Into (hRequest, kSNEEZE_ABI_METHOD_NETWORK_REQUEST_BODY, NULL, NULL, 0);
+
+   if (nNeeded > 0)
+   {
+      uint8_t* aByte = (uint8_t*) malloc ((size_t) nNeeded);
+
+      if (aByte != NULL)
+      {
+         int64_t nRead = Request_Value_Into (hRequest, kSNEEZE_ABI_METHOD_NETWORK_REQUEST_BODY, NULL, aByte, (int32_t) nNeeded);
+
+         // The body cannot grow between the two calls (the host snapshots it on
+         // completion), so a short read means the handle went away underneath us.
+         if (nRead > 0)
+         {
+            aResult = aByte;
+            nSize   = (nRead < nNeeded) ? (int32_t) nRead : (int32_t) nNeeded;
+         }
+         else
+         {
+            free (aByte);
+         }
+      }
+   }
+
+   if (pnSize != NULL)
+   {
+      *pnSize = nSize;
+   }
+
+   return aResult;
+}
+
+char* Request_Text (HREQUEST hRequest)
+{
+   char*    sResult = NULL;
+   int32_t  nSize   = 0;
+   uint8_t* aBody   = Request_Body (hRequest, &nSize);
+
+   if (aBody != NULL)
+   {
+      char* sText = (char*) malloc ((size_t) nSize + 1);
+
+      if (sText != NULL)
+      {
+         memcpy (sText, aBody, (size_t) nSize);
+         sText[nSize] = '\0';
+         sResult      = sText;
+      }
+
+      free (aBody);
+   }
+
+   return sResult;
+}
+
+// ---------------------------------------------------------------------------
+// SOCKET - one WebSocket connection. Open hands back an HSOCKET (0 = refused);
+// unlike a request URL, a socket URL is not resolved, so it must be absolute.
+// ---------------------------------------------------------------------------
+
+HSOCKET Network_Socket_Open (HOST* pHost, const char* sUrl)
+{
+   return Network_Socket_Open_Ex (pHost, sUrl, "");
+}
+
+HSOCKET Network_Socket_Open_Ex (HOST* pHost, const char* sUrl, const char* sProtocol)
+{
+   SNEEZE_PACKET Packet;
+
+   Packet_New         (&Packet, kSNEEZE_ABI_TYPE_NETWORK, kSNEEZE_ABI_METHOD_NETWORK_SOCKET_OPEN);
+   Packet_Write_Qword (&Packet, pHost->twFabricIx);
+   Packet_Write_Text  (&Packet, sUrl);
+   Packet_Write_Text  (&Packet, sProtocol);
+
+   return (HSOCKET) Packet_Send (&Packet);
+}
+
+// The three shapes every socket method past the open takes, mirroring REQUEST's:
+// a handle-only scalar, an out-buffer read, and the probe-then-reread string.
+static int64_t Socket_Scalar (HSOCKET hSocket, uint16_t wMethod)
+{
+   SNEEZE_PACKET Packet;
+
+   Packet_New         (&Packet, kSNEEZE_ABI_TYPE_NETWORK, wMethod);
+   Packet_Write_Qword (&Packet, hSocket);
+
+   return Packet_Send (&Packet);
+}
+
+static int64_t Socket_Value_Into (HSOCKET hSocket, uint16_t wMethod, uint8_t* aByte, int32_t nSize)
+{
+   SNEEZE_PACKET Packet;
+
+   Packet_New         (&Packet, kSNEEZE_ABI_TYPE_NETWORK, wMethod);
+   Packet_Write_Qword (&Packet, hSocket);
+   Packet_Write_Bytes (&Packet, aByte, nSize);
+
+   return Packet_Send (&Packet);
+}
+
+static char* Socket_Value_Get (HSOCKET hSocket, uint16_t wMethod)
+{
+   char*    sResult   = NULL;
+   int32_t  nCapacity = 256;
+   uint8_t* aByte     = (uint8_t*) malloc ((size_t) nCapacity);
+
+   if (aByte != NULL)
+   {
+      int64_t nProbe = Socket_Value_Into (hSocket, wMethod, aByte, nCapacity);
+
+      if (nProbe > 0)
+      {
+         int64_t nSizeNeeded = nProbe;
+         bool    bValid      = true;
+
+         if (nSizeNeeded > (int64_t) nCapacity)
+         {
+            uint8_t* aLarger = (uint8_t*) realloc (aByte, (size_t) nSizeNeeded);
+
+            if (aLarger != NULL)
+            {
+               aByte     = aLarger;
+               nCapacity = (int32_t) nSizeNeeded;
+
+               int64_t nAgain = Socket_Value_Into (hSocket, wMethod, aByte, nCapacity);
+
+               if (nAgain > 0)
+               {
+                  nSizeNeeded = nAgain;
+               }
+               else
+               {
+                  bValid = false;
+               }
+            }
+            else
+            {
+               bValid = false;
+            }
+         }
+
+         if (bValid)
+         {
+            int32_t nCount = (nSizeNeeded < (int64_t) nCapacity) ? (int32_t) nSizeNeeded : nCapacity;
+            char*   sText  = (char*) malloc ((size_t) nCount + 1);
+
+            if (sText != NULL)
+            {
+               memcpy (sText, aByte, (size_t) nCount);
+               sText[nCount] = '\0';
+               sResult       = sText;
+            }
+         }
+      }
+
+      free (aByte);
+   }
+
+   return sResult;
+}
+
+static bool Socket_Issue (HSOCKET hSocket, uint16_t wMethod, const uint8_t* aByte, int32_t nSize)
+{
+   SNEEZE_PACKET Packet;
+
+   Packet_New         (&Packet, kSNEEZE_ABI_TYPE_NETWORK, wMethod);
+   Packet_Write_Qword (&Packet, hSocket);
+   Packet_Write_Bytes (&Packet, aByte, nSize);
+
+   return Packet_Send (&Packet) != 0;
+}
+
+bool Socket_Send_Text (HSOCKET hSocket, const char* sText)
+{
+   return Socket_Issue (hSocket, kSNEEZE_ABI_METHOD_NETWORK_SOCKET_SEND_TEXT, (const uint8_t*) sText, (sText != NULL) ? (int32_t) strlen (sText) : 0);
+}
+
+bool Socket_Send_Bytes (HSOCKET hSocket, const uint8_t* aByte, int32_t nSize)
+{
+   return Socket_Issue (hSocket, kSNEEZE_ABI_METHOD_NETWORK_SOCKET_SEND_BINARY, aByte, nSize);
+}
+
+bool Socket_Close (HSOCKET hSocket, int32_t wCode, const char* sReason)
+{
+   SNEEZE_PACKET Packet;
+
+   Packet_New          (&Packet, kSNEEZE_ABI_TYPE_NETWORK, kSNEEZE_ABI_METHOD_NETWORK_SOCKET_CLOSE);
+   Packet_Write_Qword  (&Packet, hSocket);
+   Packet_Write_Number (&Packet, wCode);
+   Packet_Write_Text   (&Packet, sReason);
+
+   return Packet_Send (&Packet) != 0;
+}
+
+bool Socket_Free (HSOCKET hSocket)
+{
+   return Socket_Scalar (hSocket, kSNEEZE_ABI_METHOD_NETWORK_SOCKET_FREE) != 0;
+}
+
+enum eSNEEZE_ABI_SOCKET_STATE Socket_State (HSOCKET hSocket)
+{
+   return (enum eSNEEZE_ABI_SOCKET_STATE) Socket_Scalar (hSocket, kSNEEZE_ABI_METHOD_NETWORK_SOCKET_STATE);
+}
+
+int64_t Socket_Buffered (HSOCKET hSocket) { return Socket_Scalar (hSocket, kSNEEZE_ABI_METHOD_NETWORK_SOCKET_BUFFERED); }
+bool    Socket_IsValid  (HSOCKET hSocket) { return hSocket != 0; }
+
+char* Socket_Url      (HSOCKET hSocket) { return Socket_Value_Get (hSocket, kSNEEZE_ABI_METHOD_NETWORK_SOCKET_URL); }
+char* Socket_Protocol (HSOCKET hSocket) { return Socket_Value_Get (hSocket, kSNEEZE_ABI_METHOD_NETWORK_SOCKET_PROTOCOL); }
+char* Socket_Error    (HSOCKET hSocket) { return Socket_Value_Get (hSocket, kSNEEZE_ABI_METHOD_NETWORK_SOCKET_ERROR); }
+
+// A message is only taken once it has somewhere to fit, so the size query first
+// is not merely an optimization - it is what keeps a message that would not fit
+// from being consumed and lost.
+uint8_t* Socket_Recv (HSOCKET hSocket, int32_t* pnSize)
+{
+   uint8_t* aResult = NULL;
+   int32_t  nSize   = 0;
+   int64_t  nNeeded = Socket_Value_Into (hSocket, kSNEEZE_ABI_METHOD_NETWORK_SOCKET_RECV, NULL, 0);
+
+   if (nNeeded > 0)
+   {
+      uint8_t* aByte = (uint8_t*) malloc ((size_t) nNeeded);
+
+      if (aByte != NULL)
+      {
+         int64_t nRead = Socket_Value_Into (hSocket, kSNEEZE_ABI_METHOD_NETWORK_SOCKET_RECV, aByte, (int32_t) nNeeded);
+
+         if (nRead > 0)
+         {
+            aResult = aByte;
+            nSize   = (nRead < nNeeded) ? (int32_t) nRead : (int32_t) nNeeded;
+         }
+         else
+         {
+            free (aByte);
+         }
+      }
+   }
+
+   if (pnSize != NULL)
+   {
+      *pnSize = nSize;
+   }
+
+   return aResult;
+}
+
+char* Socket_Recv_Text (HSOCKET hSocket)
+{
+   char*    sResult = NULL;
+   int32_t  nSize   = 0;
+   uint8_t* aData   = Socket_Recv (hSocket, &nSize);
+
+   if (aData != NULL)
+   {
+      char* sText = (char*) malloc ((size_t) nSize + 1);
+
+      if (sText != NULL)
+      {
+         memcpy (sText, aData, (size_t) nSize);
+         sText[nSize] = '\0';
+         sResult      = sText;
+      }
+
+      free (aData);
+   }
+
+   return sResult;
 }
