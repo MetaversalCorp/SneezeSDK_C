@@ -17,11 +17,13 @@
 // The twin of the Rust doc example in sdk/rust/src/lib.rs.
 
 #include "sneeze.h"
+#include <stdlib.h>
 
 void Instance_Open (HOST* pHost)
 {
    HMAPOBJECT pRoot = MapObject_Physical ();
    HNODE      qwNode;
+   HREQUEST   hRequest;
 
    Console_Log (pHost, "hello from wasm");
 
@@ -36,4 +38,67 @@ void Instance_Open (HOST* pHost)
    }
 
    MapObject_Free (pRoot);
+
+   Network_Socket_Open (pHost, "wss://echo.websocket.org");
+
+   hRequest = Network_Request_Open (pHost, kSNEEZE_ABI_REQUEST_VERB_GET, "https://www.rp1.com");
+   Request_Send (hRequest);
+}
+
+void Instance_Request (HOST* pHost, HREQUEST hRequest, bool bSuccess)
+{
+   if (bSuccess  &&  Request_Status (hRequest) == 200)
+   {
+      char* sText = Request_Text (hRequest);
+
+      if (sText != NULL)
+      {
+         Console_Log (pHost, sText);
+         free (sText);
+      }
+   }
+   else
+   {
+      char* sError = Request_Error (hRequest);
+
+      if (sError != NULL)
+      {
+         Console_Error (pHost, sError);
+         free (sError);
+      }
+   }
+
+   Request_Close (hRequest);
+}
+
+void Instance_Socket_Opened (HOST* pHost, HSOCKET hSocket)
+{
+   Socket_Send_Text (hSocket, "{\"testapi\":\"hello\"}");
+}
+
+void Instance_Socket_Received (HOST* pHost, HSOCKET hSocket, bool bBinary, int64_t nSize)
+{
+   char* sText = Socket_Recv_Text (hSocket);
+
+   if (sText != NULL)
+   {
+      Console_Log (pHost, sText);
+      free (sText);
+   }
+}
+
+void Instance_Socket_Failed (HOST* pHost, HSOCKET hSocket)
+{
+   char* sError = Socket_Error (hSocket);
+
+   if (sError != NULL)
+   {
+      Console_Error (pHost, sError);
+      free (sError);
+   }
+}
+
+void Instance_Socket_Closed (HOST* pHost, HSOCKET hSocket, int32_t wCode, bool bClean)
+{
+   Socket_Free (hSocket);
 }
