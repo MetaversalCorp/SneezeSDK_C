@@ -1167,3 +1167,237 @@ char* Socket_Recv_Text (HSOCKET hSocket)
 
    return sResult;
 }
+
+// ---------------------------------------------------------------------------
+// IO - one Socket.IO connection. Open hands back an HIO (0 = refused). The URL
+// must be an absolute http:// or https:// URL and is not resolved.
+// ---------------------------------------------------------------------------
+
+HIO Network_Io_Open (HOST* pHost, const char* sUrl)
+{
+   SNEEZE_PACKET Packet;
+
+   Packet_New         (&Packet, kSNEEZE_ABI_TYPE_NETWORK, kSNEEZE_ABI_METHOD_NETWORK_IO_OPEN);
+   Packet_Write_Qword (&Packet, pHost->twFabricIx);
+   Packet_Write_Text  (&Packet, sUrl);
+
+   return (HIO) Packet_Send (&Packet);
+}
+
+static int64_t Io_Scalar (HIO hIo, uint16_t wMethod)
+{
+   SNEEZE_PACKET Packet;
+
+   Packet_New         (&Packet, kSNEEZE_ABI_TYPE_NETWORK, wMethod);
+   Packet_Write_Qword (&Packet, hIo);
+
+   return Packet_Send (&Packet);
+}
+
+static int64_t Io_Value_Into (HIO hIo, uint16_t wMethod, uint8_t* aByte, int32_t nSize)
+{
+   SNEEZE_PACKET Packet;
+
+   Packet_New         (&Packet, kSNEEZE_ABI_TYPE_NETWORK, wMethod);
+   Packet_Write_Qword (&Packet, hIo);
+   Packet_Write_Bytes (&Packet, aByte, nSize);
+
+   return Packet_Send (&Packet);
+}
+
+static char* Io_Value_Get (HIO hIo, uint16_t wMethod)
+{
+   char*    sResult   = NULL;
+   int32_t  nCapacity = 256;
+   uint8_t* aByte     = (uint8_t*) malloc ((size_t) nCapacity);
+
+   if (aByte != NULL)
+   {
+      int64_t nProbe = Io_Value_Into (hIo, wMethod, aByte, nCapacity);
+
+      if (nProbe > 0)
+      {
+         int64_t nSizeNeeded = nProbe;
+         bool    bValid      = true;
+
+         if (nSizeNeeded > (int64_t) nCapacity)
+         {
+            uint8_t* aLarger = (uint8_t*) realloc (aByte, (size_t) nSizeNeeded);
+
+            if (aLarger != NULL)
+            {
+               aByte     = aLarger;
+               nCapacity = (int32_t) nSizeNeeded;
+
+               int64_t nAgain = Io_Value_Into (hIo, wMethod, aByte, nCapacity);
+
+               if (nAgain > 0)
+               {
+                  nSizeNeeded = nAgain;
+               }
+               else
+               {
+                  bValid = false;
+               }
+            }
+            else
+            {
+               bValid = false;
+            }
+         }
+
+         if (bValid)
+         {
+            int32_t nCount = (nSizeNeeded < (int64_t) nCapacity) ? (int32_t) nSizeNeeded : nCapacity;
+            char*   sText  = (char*) malloc ((size_t) nCount + 1);
+
+            if (sText != NULL)
+            {
+               memcpy (sText, aByte, (size_t) nCount);
+               sText[nCount] = '\0';
+               sResult       = sText;
+            }
+         }
+      }
+
+      free (aByte);
+   }
+
+   return sResult;
+}
+
+static bool Io_Issue (HIO hIo, uint16_t wMethod, const char* sEvent, const uint8_t* aByte, int32_t nSize, bool bAck, uint64_t qwParam)
+{
+   SNEEZE_PACKET Packet;
+
+   Packet_New         (&Packet, kSNEEZE_ABI_TYPE_NETWORK, wMethod);
+   Packet_Write_Qword (&Packet, hIo);
+   Packet_Write_Text  (&Packet, sEvent);
+   Packet_Write_Bytes (&Packet, aByte, nSize);
+
+   if (bAck)
+   {
+      Packet_Write_Qword (&Packet, qwParam);
+   }
+
+   return Packet_Send (&Packet) != 0;
+}
+
+static uint8_t* Io_Pop (HIO hIo, uint16_t wMethod, int32_t* pnSize)
+{
+   uint8_t* aResult = NULL;
+   int32_t  nSize   = 0;
+   int64_t  nNeeded = Io_Value_Into (hIo, wMethod, NULL, 0);
+
+   if (nNeeded > 0)
+   {
+      uint8_t* aByte = (uint8_t*) malloc ((size_t) nNeeded);
+
+      if (aByte != NULL)
+      {
+         int64_t nRead = Io_Value_Into (hIo, wMethod, aByte, (int32_t) nNeeded);
+
+         if (nRead > 0)
+         {
+            aResult = aByte;
+            nSize   = (nRead < nNeeded) ? (int32_t) nRead : (int32_t) nNeeded;
+         }
+         else
+         {
+            free (aByte);
+         }
+      }
+   }
+
+   if (pnSize != NULL)
+   {
+      *pnSize = nSize;
+   }
+
+   return aResult;
+}
+
+static char* Io_Pop_Text (HIO hIo, uint16_t wMethod)
+{
+   char*    sResult = NULL;
+   int32_t  nSize   = 0;
+   uint8_t* aData   = Io_Pop (hIo, wMethod, &nSize);
+
+   if (aData != NULL)
+   {
+      char* sText = (char*) malloc ((size_t) nSize + 1);
+
+      if (sText != NULL)
+      {
+         memcpy (sText, aData, (size_t) nSize);
+         sText[nSize] = '\0';
+         sResult      = sText;
+      }
+
+      free (aData);
+   }
+
+   return sResult;
+}
+
+bool Io_Emit_Text (HIO hIo, const char* sEvent, const char* sText)
+{
+   return Io_Issue (hIo, kSNEEZE_ABI_METHOD_NETWORK_IO_EMIT_TEXT, sEvent, (const uint8_t*) sText, (sText != NULL) ? (int32_t) strlen (sText) : 0, false, 0);
+}
+
+bool Io_Emit_Bytes (HIO hIo, const char* sEvent, const uint8_t* aByte, int32_t nSize)
+{
+   return Io_Issue (hIo, kSNEEZE_ABI_METHOD_NETWORK_IO_EMIT_BINARY, sEvent, aByte, nSize, false, 0);
+}
+
+bool Io_Emit_Text_Ex (HIO hIo, const char* sEvent, const char* sText, uint64_t qwParam)
+{
+   return Io_Issue (hIo, kSNEEZE_ABI_METHOD_NETWORK_IO_EMIT_TEXT_EX, sEvent, (const uint8_t*) sText, (sText != NULL) ? (int32_t) strlen (sText) : 0, true, qwParam);
+}
+
+bool Io_Emit_Bytes_Ex (HIO hIo, const char* sEvent, const uint8_t* aByte, int32_t nSize, uint64_t qwParam)
+{
+   return Io_Issue (hIo, kSNEEZE_ABI_METHOD_NETWORK_IO_EMIT_BINARY_EX, sEvent, aByte, nSize, true, qwParam);
+}
+
+bool Io_Close (HIO hIo)
+{
+   return Io_Scalar (hIo, kSNEEZE_ABI_METHOD_NETWORK_IO_CLOSE) != 0;
+}
+
+bool Io_Free (HIO hIo)
+{
+   return Io_Scalar (hIo, kSNEEZE_ABI_METHOD_NETWORK_IO_FREE) != 0;
+}
+
+enum eSNEEZE_ABI_IO_STATE Io_State (HIO hIo)
+{
+   return (enum eSNEEZE_ABI_IO_STATE) Io_Scalar (hIo, kSNEEZE_ABI_METHOD_NETWORK_IO_STATE);
+}
+
+int64_t Io_Buffered (HIO hIo) { return Io_Scalar (hIo, kSNEEZE_ABI_METHOD_NETWORK_IO_BUFFERED); }
+bool    Io_IsValid  (HIO hIo) { return hIo != 0; }
+
+char* Io_Url        (HIO hIo) { return Io_Value_Get (hIo, kSNEEZE_ABI_METHOD_NETWORK_IO_URL); }
+char* Io_Error      (HIO hIo) { return Io_Value_Get (hIo, kSNEEZE_ABI_METHOD_NETWORK_IO_ERROR); }
+char* Io_Recv_Event (HIO hIo) { return Io_Value_Get (hIo, kSNEEZE_ABI_METHOD_NETWORK_IO_RECV_EVENT); }
+
+uint8_t* Io_Recv (HIO hIo, int32_t* pnSize)
+{
+   return Io_Pop (hIo, kSNEEZE_ABI_METHOD_NETWORK_IO_RECV, pnSize);
+}
+
+char* Io_Recv_Text (HIO hIo)
+{
+   return Io_Pop_Text (hIo, kSNEEZE_ABI_METHOD_NETWORK_IO_RECV);
+}
+
+uint8_t* Io_Recv_Ack (HIO hIo, int32_t* pnSize)
+{
+   return Io_Pop (hIo, kSNEEZE_ABI_METHOD_NETWORK_IO_RECV_ACK, pnSize);
+}
+
+char* Io_Recv_Ack_Text (HIO hIo)
+{
+   return Io_Pop_Text (hIo, kSNEEZE_ABI_METHOD_NETWORK_IO_RECV_ACK);
+}

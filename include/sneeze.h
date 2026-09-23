@@ -125,6 +125,16 @@ void Instance_Socket_Received (HOST* pHost, HSOCKET hSocket, bool bBinary, int64
 void Instance_Socket_Failed   (HOST* pHost, HSOCKET hSocket);
 void Instance_Socket_Closed   (HOST* pHost, HSOCKET hSocket, int32_t wCode, bool bClean);
 
+// A Socket.IO connection opened via Network_Io_Open. Instance_Io_Received is
+// onAny: take the event name with Io_Recv_Event then the payload with Io_Recv.
+// Instance_Io_Acked is the reply to one Io_Emit_*_Ex; qwParam is the cookie from
+// that emit, and Io_Recv_Ack takes the payload. Weak defaults: ignore.
+void Instance_Io_Opened   (HOST* pHost, HIO hIo);
+void Instance_Io_Received (HOST* pHost, HIO hIo, bool bBinary, int64_t nSize);
+void Instance_Io_Failed   (HOST* pHost, HIO hIo);
+void Instance_Io_Closed   (HOST* pHost, HIO hIo, int32_t wCode, bool bClean);
+void Instance_Io_Acked    (HOST* pHost, HIO hIo, uint64_t qwParam, int64_t nSize);
+
 // ---------------------------------------------------------------------------
 // CONSOLE - developer console, forwarded to the container's log stream.
 // ---------------------------------------------------------------------------
@@ -398,6 +408,8 @@ HREQUEST Network_Request_Open_Ex (HOST* pHost, enum eSNEEZE_ABI_REQUEST_VERB eVe
 HSOCKET  Network_Socket_Open     (HOST* pHost, const char* sUrl);
 HSOCKET  Network_Socket_Open_Ex  (HOST* pHost, const char* sUrl, const char* sProtocol);
 
+HIO      Network_Io_Open         (HOST* pHost, const char* sUrl);
+
 // ---------------------------------------------------------------------------
 // REQUEST - one HTTP exchange, addressed by its HREQUEST. Request_Close is the
 // mirror of Network_Request_Open and must be called, or the host keeps the
@@ -475,6 +487,39 @@ char*    Socket_Url       (HSOCKET hSocket);
 char*    Socket_Protocol  (HSOCKET hSocket);                    // negotiated subprotocol, NULL if none
 char*    Socket_Error     (HSOCKET hSocket);                    // NULL unless something failed
 bool     Socket_IsValid   (HSOCKET hSocket);                    // false only if the open failed
+
+// ---------------------------------------------------------------------------
+// IO - one Socket.IO connection, addressed by its HIO. The host runs official
+// socket.io-client. Emit is fire-and-forget; Emit_Ex requests an ack and echoes
+// qwParam on Instance_Io_Acked (0 is a valid cookie). Two queues: events
+// (Recv_Event then Recv) and acks (Recv_Ack after Instance_Io_Acked). Io_Close
+// disconnects and leaves the handle readable; Io_Free is the mirror of
+// Network_Io_Open.
+//
+// The URL must be an absolute http:// or https:// URL and is not resolved
+// against the fabric. String getters and Recv buffers are malloc'd; the caller
+// frees them with free() (NULL when there is nothing to report).
+// ---------------------------------------------------------------------------
+
+bool Io_Emit_Text      (HIO hIo, const char* sEvent, const char* sText);
+bool Io_Emit_Bytes     (HIO hIo, const char* sEvent, const uint8_t* aByte, int32_t nSize);
+bool Io_Emit_Text_Ex   (HIO hIo, const char* sEvent, const char* sText, uint64_t qwParam);
+bool Io_Emit_Bytes_Ex  (HIO hIo, const char* sEvent, const uint8_t* aByte, int32_t nSize, uint64_t qwParam);
+
+bool Io_Close          (HIO hIo);
+bool Io_Free           (HIO hIo);
+
+enum eSNEEZE_ABI_IO_STATE Io_State (HIO hIo);
+
+char*    Io_Recv_Event    (HIO hIo);
+uint8_t* Io_Recv          (HIO hIo, int32_t* pnSize);
+char*    Io_Recv_Text     (HIO hIo);
+uint8_t* Io_Recv_Ack      (HIO hIo, int32_t* pnSize);
+char*    Io_Recv_Ack_Text (HIO hIo);
+int64_t  Io_Buffered      (HIO hIo);
+char*    Io_Url           (HIO hIo);
+char*    Io_Error         (HIO hIo);
+bool     Io_IsValid       (HIO hIo);
 
 // ---------------------------------------------------------------------------
 // Snapshot views - the immutable Open snapshot, parsed once (privately) before

@@ -190,6 +190,42 @@ __attribute__ ((weak)) void Instance_Socket_Closed (HOST* pHost, HSOCKET hSocket
    (void) bClean;
 }
 
+__attribute__ ((weak)) void Instance_Io_Opened (HOST* pHost, HIO hIo)
+{
+   (void) pHost;
+   (void) hIo;
+}
+
+__attribute__ ((weak)) void Instance_Io_Received (HOST* pHost, HIO hIo, bool bBinary, int64_t nSize)
+{
+   (void) pHost;
+   (void) hIo;
+   (void) bBinary;
+   (void) nSize;
+}
+
+__attribute__ ((weak)) void Instance_Io_Failed (HOST* pHost, HIO hIo)
+{
+   (void) pHost;
+   (void) hIo;
+}
+
+__attribute__ ((weak)) void Instance_Io_Closed (HOST* pHost, HIO hIo, int32_t wCode, bool bClean)
+{
+   (void) pHost;
+   (void) hIo;
+   (void) wCode;
+   (void) bClean;
+}
+
+__attribute__ ((weak)) void Instance_Io_Acked (HOST* pHost, HIO hIo, uint64_t qwParam, int64_t nSize)
+{
+   (void) pHost;
+   (void) hIo;
+   (void) qwParam;
+   (void) nSize;
+}
+
 // --- Memory + event exports. ---
 
 __attribute__ ((export_name ("Alloc")))
@@ -301,6 +337,11 @@ int64_t Sneeze_Export_Notify (int32_t nOffset, int32_t nSize)
                case kSNEEZE_ABI_METHOD_NETWORK_SOCKET_RECEIVED: Instance_Socket_Received (pHost, (HSOCKET) twSocketIx, qwA != 0, (int64_t) qwB); break;
                case kSNEEZE_ABI_METHOD_NETWORK_SOCKET_FAILED:   Instance_Socket_Failed   (pHost, (HSOCKET) twSocketIx); break;
                case kSNEEZE_ABI_METHOD_NETWORK_SOCKET_CLOSED:   Instance_Socket_Closed   (pHost, (HSOCKET) twSocketIx, (int32_t) qwA, qwB != 0); break;
+               case kSNEEZE_ABI_METHOD_NETWORK_IO_OPENED:       Instance_Io_Opened       (pHost, (HIO) twSocketIx); break;
+               case kSNEEZE_ABI_METHOD_NETWORK_IO_RECEIVED:     Instance_Io_Received     (pHost, (HIO) twSocketIx, qwA != 0, (int64_t) qwB); break;
+               case kSNEEZE_ABI_METHOD_NETWORK_IO_FAILED:       Instance_Io_Failed       (pHost, (HIO) twSocketIx); break;
+               case kSNEEZE_ABI_METHOD_NETWORK_IO_CLOSED:       Instance_Io_Closed       (pHost, (HIO) twSocketIx, (int32_t) qwA, qwB != 0); break;
+               case kSNEEZE_ABI_METHOD_NETWORK_IO_ACKED:        Instance_Io_Acked        (pHost, (HIO) twSocketIx, qwA, (int64_t) qwB); break;
                default: break;
             }
          }
