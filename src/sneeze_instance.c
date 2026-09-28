@@ -226,6 +226,14 @@ __attribute__ ((weak)) void Instance_Io_Acked (HOST* pHost, HIO hIo, uint64_t qw
    (void) nSize;
 }
 
+#ifdef TEMPORARY_DIGIT_KEYS
+__attribute__ ((weak)) void Instance_Key (HOST* pHost, int nDigit)
+{
+   (void) pHost;
+   (void) nDigit;
+}
+#endif
+
 // --- Memory + event exports. ---
 
 __attribute__ ((export_name ("Alloc")))
@@ -296,6 +304,24 @@ int64_t Sneeze_Export_Notify (int32_t nOffset, int32_t nSize)
             Instance_Timer (pHost, twTimerIx, qwParam);
          }
       }
+#ifdef TEMPORARY_DIGIT_KEYS
+      else if (wType == kSNEEZE_ABI_TYPE_VIEWPORT  &&  wMethod == kSNEEZE_ABI_METHOD_VIEWPORT_KEY  &&  nSize >= 8 + 32)
+      {
+         const uint8_t* aPayload   = aByte + 8;
+         uint64_t       twFabricIx = 0;
+         uint64_t       nDigit     = 0;
+
+         memcpy (&twFabricIx, aPayload +  0, 8);
+         memcpy (&nDigit,     aPayload +  8, 8);
+
+         HOST* pHost = Host_Find (twFabricIx);
+
+         if (pHost != NULL)
+         {
+            Instance_Key (pHost, (int) nDigit);
+         }
+      }
+#endif
       else if (wType == kSNEEZE_ABI_TYPE_NETWORK  &&  wMethod == kSNEEZE_ABI_METHOD_NETWORK_REQUEST_COMPLETED  &&  nSize >= 8 + 32)
       {
          const uint8_t* aPayload    = aByte + 8;

@@ -135,6 +135,11 @@ void Instance_Io_Failed   (HOST* pHost, HIO hIo);
 void Instance_Io_Closed   (HOST* pHost, HIO hIo, int32_t wCode, bool bClean);
 void Instance_Io_Acked    (HOST* pHost, HIO hIo, uint64_t qwParam, int64_t nSize);
 
+#ifdef TEMPORARY_DIGIT_KEYS
+// TEMPORARY: digit key 0..9 pressed in the host viewport. Weak default: ignore.
+void Instance_Key (HOST* pHost, int nDigit);
+#endif
+
 // ---------------------------------------------------------------------------
 // CONSOLE - developer console, forwarded to the container's log stream.
 // ---------------------------------------------------------------------------
