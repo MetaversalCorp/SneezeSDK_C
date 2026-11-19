@@ -573,6 +573,183 @@ void Node_Panel (HNODE qwComposed, const char* sRml)
    Packet_Send (&Packet);
 }
 
+static bool Node_Doubles (HNODE qwComposed, uint16_t wMethod, double* pValue, int32_t nCount)
+{
+   bool bResult = false;
+
+   if (pValue != NULL  &&  nCount > 0)
+   {
+      SNEEZE_PACKET Packet;
+
+      Packet_New         (&Packet, kSNEEZE_ABI_TYPE_NODE, wMethod);
+      Packet_Write_Qword (&Packet, qwComposed);
+      Packet_Write_Bytes (&Packet, pValue, nCount * (int32_t) sizeof (double));
+
+      bResult = Packet_Send (&Packet) == (int64_t) nCount * (int64_t) sizeof (double);
+   }
+
+   return bResult;
+}
+
+static int64_t Node_Text_Into (HNODE qwComposed, uint16_t wMethod, uint8_t* aByte, int32_t nSize)
+{
+   SNEEZE_PACKET Packet;
+
+   Packet_New         (&Packet, kSNEEZE_ABI_TYPE_NODE, wMethod);
+   Packet_Write_Qword (&Packet, qwComposed);
+   Packet_Write_Bytes (&Packet, aByte, nSize);
+
+   return Packet_Send (&Packet);
+}
+
+static char* Node_Text (HNODE qwComposed, uint16_t wMethod)
+{
+   char*    sResult   = NULL;
+   int32_t  nCapacity = 256;
+   uint8_t* aByte     = (uint8_t*) malloc ((size_t) nCapacity);
+
+   if (aByte != NULL)
+   {
+      int64_t nProbe = Node_Text_Into (qwComposed, wMethod, aByte, nCapacity);
+
+      if (nProbe > 0)
+      {
+         int64_t nSizeNeeded = nProbe;
+         bool    bValid      = true;
+
+         if (nSizeNeeded > (int64_t) nCapacity)
+         {
+            uint8_t* aLarger = (uint8_t*) realloc (aByte, (size_t) nSizeNeeded);
+
+            if (aLarger != NULL)
+            {
+               aByte     = aLarger;
+               nCapacity = (int32_t) nSizeNeeded;
+
+               int64_t nAgain = Node_Text_Into (qwComposed, wMethod, aByte, nCapacity);
+
+               if (nAgain > 0)
+               {
+                  nSizeNeeded = nAgain;
+               }
+               else
+               {
+                  bValid = false;
+               }
+            }
+            else
+            {
+               bValid = false;
+            }
+         }
+
+         if (bValid)
+         {
+            int32_t nCount = (nSizeNeeded < (int64_t) nCapacity) ? (int32_t) nSizeNeeded : nCapacity;
+            char*   sText  = (char*) malloc ((size_t) nCount + 1);
+
+            if (sText != NULL)
+            {
+               memcpy (sText, aByte, (size_t) nCount);
+               sText[nCount] = '\0';
+               sResult       = sText;
+            }
+         }
+      }
+
+      free (aByte);
+   }
+
+   return sResult;
+}
+
+bool Node_Position_Get (HNODE qwComposed, double* pX, double* pY, double* pZ)
+{
+   double aValue[3] = { 0.0, 0.0, 0.0 };
+   bool   bResult   = Node_Doubles (qwComposed, kSNEEZE_ABI_METHOD_NODE_POSITION_GET, aValue, 3);
+
+   if (bResult)
+   {
+      if (pX) *pX = aValue[0];
+      if (pY) *pY = aValue[1];
+      if (pZ) *pZ = aValue[2];
+   }
+
+   return bResult;
+}
+
+bool Node_Rotation_Get (HNODE qwComposed, double* pX, double* pY, double* pZ, double* pW)
+{
+   double aValue[4] = { 0.0, 0.0, 0.0, 1.0 };
+   bool   bResult   = Node_Doubles (qwComposed, kSNEEZE_ABI_METHOD_NODE_ROTATION_GET, aValue, 4);
+
+   if (bResult)
+   {
+      if (pX) *pX = aValue[0];
+      if (pY) *pY = aValue[1];
+      if (pZ) *pZ = aValue[2];
+      if (pW) *pW = aValue[3];
+   }
+
+   return bResult;
+}
+
+bool Node_Scale_Get (HNODE qwComposed, double* pScale)
+{
+   double dScale  = 0.0;
+   bool   bResult = Node_Doubles (qwComposed, kSNEEZE_ABI_METHOD_NODE_SCALE_GET, &dScale, 1);
+
+   if (bResult  &&  pScale)
+      *pScale = dScale;
+
+   return bResult;
+}
+
+bool Node_Scale_Axes_Get (HNODE qwComposed, double* pX, double* pY, double* pZ)
+{
+   double aValue[3] = { 0.0, 0.0, 0.0 };
+   bool   bResult   = Node_Doubles (qwComposed, kSNEEZE_ABI_METHOD_NODE_SCALE_AXES_GET, aValue, 3);
+
+   if (bResult)
+   {
+      if (pX) *pX = aValue[0];
+      if (pY) *pY = aValue[1];
+      if (pZ) *pZ = aValue[2];
+   }
+
+   return bResult;
+}
+
+bool Node_Bound_Get (HNODE qwComposed, double* pX, double* pY, double* pZ)
+{
+   double aValue[3] = { 0.0, 0.0, 0.0 };
+   bool   bResult   = Node_Doubles (qwComposed, kSNEEZE_ABI_METHOD_NODE_BOUND_GET, aValue, 3);
+
+   if (bResult)
+   {
+      if (pX) *pX = aValue[0];
+      if (pY) *pY = aValue[1];
+      if (pZ) *pZ = aValue[2];
+   }
+
+   return bResult;
+}
+
+char* Node_Name_Get (HNODE qwComposed)
+{
+   return Node_Text (qwComposed, kSNEEZE_ABI_METHOD_NODE_NAME_GET);
+}
+
+char* Node_Resource_Get (HNODE qwComposed)
+{
+   return Node_Text (qwComposed, kSNEEZE_ABI_METHOD_NODE_RESOURCE_GET);
+}
+
+char* Node_Panel_Get (HNODE qwComposed)
+{
+   return Node_Text (qwComposed, kSNEEZE_ABI_METHOD_NODE_PANEL_GET);
+}
+
 uint16_t Node_Class    (HNODE qwComposed) { return SNEEZE_OBJECTIX_CLASS (qwComposed); }
 uint64_t Node_ObjectIx (HNODE qwComposed) { return SNEEZE_OBJECTIX_INDEX (qwComposed); }
 bool     Node_IsValid  (HNODE qwComposed) { return (qwComposed != SNEEZE_OBJECTIX_ERROR)  &&  (qwComposed != 0); }

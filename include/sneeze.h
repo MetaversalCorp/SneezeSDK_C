@@ -276,6 +276,20 @@ void Node_Name       (HNODE qwComposed, const char* sName);
 void Node_Resource   (HNODE qwComposed, const char* sUrl);
 void Node_Panel      (HNODE qwComposed, const char* sRml);
 
+// Reads of the stored values. C has no overloads, so the reads take _Get.
+// Numeric reads return false when the node is gone. Node_Scale_Get is
+// d3Scale[0], the factor Node_Scale writes on every axis. String reads are
+// malloc'd and NUL-terminated (caller frees), or NULL when unset or the node
+// is gone -- the same contract as Data_Get.
+bool  Node_Position_Get   (HNODE qwComposed, double* pX, double* pY, double* pZ);
+bool  Node_Rotation_Get   (HNODE qwComposed, double* pX, double* pY, double* pZ, double* pW);
+bool  Node_Scale_Get      (HNODE qwComposed, double* pScale);
+bool  Node_Scale_Axes_Get (HNODE qwComposed, double* pX, double* pY, double* pZ);
+bool  Node_Bound_Get      (HNODE qwComposed, double* pX, double* pY, double* pZ);
+char* Node_Name_Get       (HNODE qwComposed);
+char* Node_Resource_Get   (HNODE qwComposed);
+char* Node_Panel_Get      (HNODE qwComposed);
+
 uint16_t Node_Class    (HNODE qwComposed);
 uint64_t Node_ObjectIx (HNODE qwComposed);
 bool     Node_IsValid  (HNODE qwComposed);          // false only if the creating call failed
