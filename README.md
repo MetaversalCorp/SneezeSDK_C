@@ -320,7 +320,7 @@ void Instance_Open (HOST* pHost)
 
    if (Node_IsValid (qwNode))
    {
-      Node_Scale (qwNode, 2.0);
+      Node_Scale_Set (qwNode, 2.0);
    }
 
    MapObject_Free (pRoot);
@@ -553,19 +553,21 @@ are pure guest-side reads of the handle (`IsValid` is `false` only when the
 creating call failed).
 
 ```c
-void Node_Position   (HNODE qwComposed, double dX, double dY, double dZ);
-void Node_Rotation   (HNODE qwComposed, double dX, double dY, double dZ, double dW);
-void Node_Scale      (HNODE qwComposed, double dScale);
-void Node_Scale_Axes (HNODE qwComposed, double dX, double dY, double dZ);
-void Node_Bound      (HNODE qwComposed, double dX, double dY, double dZ);
-void Node_Name       (HNODE qwComposed, const char* sName);
-void Node_Resource   (HNODE qwComposed, const char* sUrl);
-void Node_Panel      (HNODE qwComposed, const char* sRml);
+void Node_Position_Set   (HNODE qwComposed, double dX, double dY, double dZ);
+void Node_Rotation_Set   (HNODE qwComposed, double dX, double dY, double dZ, double dW);
+void Node_Scale_Set      (HNODE qwComposed, double dScale);
+void Node_Scale_Axes_Set (HNODE qwComposed, double dX, double dY, double dZ);
+void Node_Bound_Set      (HNODE qwComposed, double dX, double dY, double dZ);
+void Node_Name_Set       (HNODE qwComposed, const char* sName);
+void Node_Resource_Set   (HNODE qwComposed, const char* sUrl);
+void Node_Panel_Set      (HNODE qwComposed, const char* sRml);
 
 uint16_t Node_Class    (HNODE qwComposed);
 uint64_t Node_ObjectIx (HNODE qwComposed);
 bool     Node_IsValid  (HNODE qwComposed);
 ```
+
+`Node_Position`, `Node_Rotation`, `Node_Scale`, `Node_Scale_Axes`, `Node_Bound`, `Node_Name`, `Node_Resource`, and `Node_Panel` are the same writes. They remain so a module written against those names still builds, and each is scheduled for removal. Both names send the original ABI method number.
 
 ### Moment
 

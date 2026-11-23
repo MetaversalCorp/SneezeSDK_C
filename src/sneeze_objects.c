@@ -476,7 +476,7 @@ bool Fabric_Node_Close (HOST* pHost, HNODE qwComposed)
 // NODE - a live scene object, mutated by its composed index.
 // ---------------------------------------------------------------------------
 
-void Node_Position (HNODE qwComposed, double dX, double dY, double dZ)
+void Node_Position_Set (HNODE qwComposed, double dX, double dY, double dZ)
 {
    SNEEZE_PACKET Packet;
 
@@ -489,7 +489,7 @@ void Node_Position (HNODE qwComposed, double dX, double dY, double dZ)
    Packet_Send (&Packet);
 }
 
-void Node_Rotation (HNODE qwComposed, double dX, double dY, double dZ, double dW)
+void Node_Rotation_Set (HNODE qwComposed, double dX, double dY, double dZ, double dW)
 {
    SNEEZE_PACKET Packet;
 
@@ -503,7 +503,7 @@ void Node_Rotation (HNODE qwComposed, double dX, double dY, double dZ, double dW
    Packet_Send (&Packet);
 }
 
-void Node_Scale (HNODE qwComposed, double dScale)
+void Node_Scale_Set (HNODE qwComposed, double dScale)
 {
    SNEEZE_PACKET Packet;
 
@@ -514,7 +514,7 @@ void Node_Scale (HNODE qwComposed, double dScale)
    Packet_Send (&Packet);
 }
 
-void Node_Scale_Axes (HNODE qwComposed, double dX, double dY, double dZ)
+void Node_Scale_Axes_Set (HNODE qwComposed, double dX, double dY, double dZ)
 {
    SNEEZE_PACKET Packet;
 
@@ -527,7 +527,7 @@ void Node_Scale_Axes (HNODE qwComposed, double dX, double dY, double dZ)
    Packet_Send (&Packet);
 }
 
-void Node_Bound (HNODE qwComposed, double dX, double dY, double dZ)
+void Node_Bound_Set (HNODE qwComposed, double dX, double dY, double dZ)
 {
    SNEEZE_PACKET Packet;
 
@@ -540,7 +540,7 @@ void Node_Bound (HNODE qwComposed, double dX, double dY, double dZ)
    Packet_Send (&Packet);
 }
 
-void Node_Name (HNODE qwComposed, const char* sName)
+void Node_Name_Set (HNODE qwComposed, const char* sName)
 {
    SNEEZE_PACKET Packet;
 
@@ -551,7 +551,7 @@ void Node_Name (HNODE qwComposed, const char* sName)
    Packet_Send (&Packet);
 }
 
-void Node_Resource (HNODE qwComposed, const char* sUrl)
+void Node_Resource_Set (HNODE qwComposed, const char* sUrl)
 {
    SNEEZE_PACKET Packet;
 
@@ -562,7 +562,7 @@ void Node_Resource (HNODE qwComposed, const char* sUrl)
    Packet_Send (&Packet);
 }
 
-void Node_Panel (HNODE qwComposed, const char* sRml)
+void Node_Panel_Set (HNODE qwComposed, const char* sRml)
 {
    SNEEZE_PACKET Packet;
 
@@ -572,6 +572,60 @@ void Node_Panel (HNODE qwComposed, const char* sRml)
 
    Packet_Send (&Packet);
 }
+
+#if defined (_MSC_VER) && !defined (__clang__)
+#pragma warning (push)
+#pragma warning (disable: 4996)
+#elif defined (__GNUC__) || defined (__clang__)
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wdeprecated-declarations"
+#endif
+
+void Node_Position (HNODE qwComposed, double dX, double dY, double dZ)
+{
+   Node_Position_Set (qwComposed, dX, dY, dZ);
+}
+
+void Node_Rotation (HNODE qwComposed, double dX, double dY, double dZ, double dW)
+{
+   Node_Rotation_Set (qwComposed, dX, dY, dZ, dW);
+}
+
+void Node_Scale (HNODE qwComposed, double dScale)
+{
+   Node_Scale_Set (qwComposed, dScale);
+}
+
+void Node_Scale_Axes (HNODE qwComposed, double dX, double dY, double dZ)
+{
+   Node_Scale_Axes_Set (qwComposed, dX, dY, dZ);
+}
+
+void Node_Bound (HNODE qwComposed, double dX, double dY, double dZ)
+{
+   Node_Bound_Set (qwComposed, dX, dY, dZ);
+}
+
+void Node_Name (HNODE qwComposed, const char* sName)
+{
+   Node_Name_Set (qwComposed, sName);
+}
+
+void Node_Resource (HNODE qwComposed, const char* sUrl)
+{
+   Node_Resource_Set (qwComposed, sUrl);
+}
+
+void Node_Panel (HNODE qwComposed, const char* sRml)
+{
+   Node_Panel_Set (qwComposed, sRml);
+}
+
+#if defined (_MSC_VER) && !defined (__clang__)
+#pragma warning (pop)
+#elif defined (__GNUC__) || defined (__clang__)
+#pragma GCC diagnostic pop
+#endif
 
 static bool Node_Doubles (HNODE qwComposed, uint16_t wMethod, double* pValue, int32_t nCount)
 {
