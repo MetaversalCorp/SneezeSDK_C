@@ -265,16 +265,60 @@ bool  Fabric_Node_Close          (HOST* pHost, HNODE qwComposed);
 
 // ---------------------------------------------------------------------------
 // NODE - a live scene object, mutated by its composed index (HNODE).
+// The _Set names are the current setters. The unsuffixed names call the same
+// ABI method numbers, so a module already built against them keeps working,
+// and those names are scheduled for removal.
 // ---------------------------------------------------------------------------
 
+#if defined (_MSC_VER)
+#define SNEEZE_DEPRECATED(sMessage) __declspec (deprecated (sMessage))
+#elif defined (__GNUC__) || defined (__clang__)
+#define SNEEZE_DEPRECATED(sMessage) __attribute__ ((deprecated (sMessage)))
+#else
+#define SNEEZE_DEPRECATED(sMessage)
+#endif
+
+void Node_Position_Set   (HNODE qwComposed, double dX, double dY, double dZ);
+void Node_Rotation_Set   (HNODE qwComposed, double dX, double dY, double dZ, double dW);
+void Node_Scale_Set      (HNODE qwComposed, double dScale);
+void Node_Scale_Axes_Set (HNODE qwComposed, double dX, double dY, double dZ);
+void Node_Bound_Set      (HNODE qwComposed, double dX, double dY, double dZ);
+void Node_Name_Set       (HNODE qwComposed, const char* sName);
+void Node_Resource_Set   (HNODE qwComposed, const char* sUrl);
+void Node_Panel_Set      (HNODE qwComposed, const char* sRml);
+
+SNEEZE_DEPRECATED ("scheduled for removal; use Node_Position_Set")
 void Node_Position   (HNODE qwComposed, double dX, double dY, double dZ);
+SNEEZE_DEPRECATED ("scheduled for removal; use Node_Rotation_Set")
 void Node_Rotation   (HNODE qwComposed, double dX, double dY, double dZ, double dW);
+SNEEZE_DEPRECATED ("scheduled for removal; use Node_Scale_Set")
 void Node_Scale      (HNODE qwComposed, double dScale);
+SNEEZE_DEPRECATED ("scheduled for removal; use Node_Scale_Axes_Set")
 void Node_Scale_Axes (HNODE qwComposed, double dX, double dY, double dZ);
+SNEEZE_DEPRECATED ("scheduled for removal; use Node_Bound_Set")
 void Node_Bound      (HNODE qwComposed, double dX, double dY, double dZ);
+SNEEZE_DEPRECATED ("scheduled for removal; use Node_Name_Set")
 void Node_Name       (HNODE qwComposed, const char* sName);
+SNEEZE_DEPRECATED ("scheduled for removal; use Node_Resource_Set")
 void Node_Resource   (HNODE qwComposed, const char* sUrl);
+SNEEZE_DEPRECATED ("scheduled for removal; use Node_Panel_Set")
 void Node_Panel      (HNODE qwComposed, const char* sRml);
+
+#undef SNEEZE_DEPRECATED
+
+// Reads of the stored values. C has no overloads, so the reads take _Get.
+// Numeric reads return false when the node is gone. Node_Scale_Get is
+// d3Scale[0], the factor Node_Scale_Set writes on every axis. String reads are
+// malloc'd and NUL-terminated (caller frees), or NULL when unset or the node
+// is gone -- the same contract as Data_Get.
+bool  Node_Position_Get   (HNODE qwComposed, double* pX, double* pY, double* pZ);
+bool  Node_Rotation_Get   (HNODE qwComposed, double* pX, double* pY, double* pZ, double* pW);
+bool  Node_Scale_Get      (HNODE qwComposed, double* pScale);
+bool  Node_Scale_Axes_Get (HNODE qwComposed, double* pX, double* pY, double* pZ);
+bool  Node_Bound_Get      (HNODE qwComposed, double* pX, double* pY, double* pZ);
+char* Node_Name_Get       (HNODE qwComposed);
+char* Node_Resource_Get   (HNODE qwComposed);
+char* Node_Panel_Get      (HNODE qwComposed);
 
 uint16_t Node_Class    (HNODE qwComposed);
 uint64_t Node_ObjectIx (HNODE qwComposed);

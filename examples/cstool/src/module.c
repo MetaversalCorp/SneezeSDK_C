@@ -34,7 +34,7 @@ void Instance_Open (HOST* pHost)
 
    if (Node_IsValid (qwNode))
    {
-      Node_Scale (qwNode, 2.0);
+      Node_Scale_Set (qwNode, 2.0);
    }
 
    MapObject_Free (pRoot);
