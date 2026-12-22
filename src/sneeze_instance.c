@@ -18,7 +18,7 @@
 // uses (the C twin of the Rust INSTANCE trait defaults + instance! macro). Alloc
 // and Free let the host place bytes into guest memory (the Open snapshot, and
 // later event packets); Notify is the host -> guest event entry point (inert
-// until node events land). getSDKVersion lives here too, as the SDK's own
+// until node events land). Sdk_Version lives here too, as the SDK's own
 // identity rather than any one subsystem's.
 
 #include <stdlib.h>
@@ -35,7 +35,7 @@
 // function so a module can log it without stringifying the macros itself.
 // ---------------------------------------------------------------------------
 
-const char* getSDKVersion (void)
+const char* Sdk_Version (void)
 {
    return SNEEZE_SDK_VERSION_STRING;
 }
@@ -155,73 +155,73 @@ __attribute__ ((weak)) void Instance_Timer (HOST* pHost, uint64_t twTimerIx, uin
    (void) qwParam;
 }
 
-__attribute__ ((weak)) void Instance_Request (HOST* pHost, HREQUEST hRequest, bool bSuccess)
+__attribute__ ((weak)) void Instance_Request (HOST* pHost, HREQUEST pRequest, bool bSuccess)
 {
    (void) pHost;
-   (void) hRequest;
+   (void) pRequest;
    (void) bSuccess;
 }
 
-__attribute__ ((weak)) void Instance_Socket_Opened (HOST* pHost, HSOCKET hSocket)
+__attribute__ ((weak)) void Instance_Socket_Opened (HOST* pHost, HSOCKET pSocket)
 {
    (void) pHost;
-   (void) hSocket;
+   (void) pSocket;
 }
 
-__attribute__ ((weak)) void Instance_Socket_Received (HOST* pHost, HSOCKET hSocket, bool bBinary, int64_t nSize)
+__attribute__ ((weak)) void Instance_Socket_Received (HOST* pHost, HSOCKET pSocket, bool bBinary, int64_t nSize)
 {
    (void) pHost;
-   (void) hSocket;
+   (void) pSocket;
    (void) bBinary;
    (void) nSize;
 }
 
-__attribute__ ((weak)) void Instance_Socket_Failed (HOST* pHost, HSOCKET hSocket)
+__attribute__ ((weak)) void Instance_Socket_Failed (HOST* pHost, HSOCKET pSocket)
 {
    (void) pHost;
-   (void) hSocket;
+   (void) pSocket;
 }
 
-__attribute__ ((weak)) void Instance_Socket_Closed (HOST* pHost, HSOCKET hSocket, int32_t wCode, bool bClean)
+__attribute__ ((weak)) void Instance_Socket_Closed (HOST* pHost, HSOCKET pSocket, int32_t nCode, bool bClean)
 {
    (void) pHost;
-   (void) hSocket;
-   (void) wCode;
+   (void) pSocket;
+   (void) nCode;
    (void) bClean;
 }
 
-__attribute__ ((weak)) void Instance_Io_Opened (HOST* pHost, HIO hIo)
+__attribute__ ((weak)) void Instance_Io_Opened (HOST* pHost, HIO pIo)
 {
    (void) pHost;
-   (void) hIo;
+   (void) pIo;
 }
 
-__attribute__ ((weak)) void Instance_Io_Received (HOST* pHost, HIO hIo, bool bBinary, int64_t nSize)
+__attribute__ ((weak)) void Instance_Io_Received (HOST* pHost, HIO pIo, bool bBinary, int64_t nSize)
 {
    (void) pHost;
-   (void) hIo;
+   (void) pIo;
    (void) bBinary;
    (void) nSize;
 }
 
-__attribute__ ((weak)) void Instance_Io_Failed (HOST* pHost, HIO hIo)
+__attribute__ ((weak)) void Instance_Io_Failed (HOST* pHost, HIO pIo)
 {
    (void) pHost;
-   (void) hIo;
+   (void) pIo;
 }
 
-__attribute__ ((weak)) void Instance_Io_Closed (HOST* pHost, HIO hIo, int32_t wCode, bool bClean)
+__attribute__ ((weak)) void Instance_Io_Closed (HOST* pHost, HIO pIo, int32_t nCode, bool bClean)
 {
    (void) pHost;
-   (void) hIo;
-   (void) wCode;
+   (void) pIo;
+   (void) nCode;
    (void) bClean;
 }
 
-__attribute__ ((weak)) void Instance_Io_Acked (HOST* pHost, HIO hIo, uint64_t qwParam, int64_t nSize)
+__attribute__ ((weak)) void Instance_Io_Acked (HOST* pHost, HIO pIo, uint64_t qwParam, int64_t nSize)
 {
    (void) pHost;
-   (void) hIo;
+   (void) pIo;
    (void) qwParam;
    (void) nSize;
 }

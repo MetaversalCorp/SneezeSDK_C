@@ -23,7 +23,7 @@ void Instance_Open (HOST* pHost)
 {
    HMAPOBJECT pRoot = MapObject_Physical ();
    HNODE      qwNode;
-   HREQUEST   hRequest;
+   HREQUEST   pRequest;
 
    Console_Log (pHost, "hello from wasm");
 
@@ -41,15 +41,15 @@ void Instance_Open (HOST* pHost)
 
    Network_Socket_Open (pHost, "wss://echo.websocket.org");
 
-   hRequest = Network_Request_Open (pHost, kSNEEZE_ABI_REQUEST_VERB_GET, "https://www.rp1.com");
-   Request_Send (hRequest);
+   pRequest = Network_Request_Open (pHost, kSNEEZE_ABI_REQUEST_VERB_GET, "https://www.rp1.com");
+   Request_Send (pRequest);
 }
 
-void Instance_Request (HOST* pHost, HREQUEST hRequest, bool bSuccess)
+void Instance_Request (HOST* pHost, HREQUEST pRequest, bool bSuccess)
 {
-   if (bSuccess  &&  Request_Status (hRequest) == 200)
+   if (bSuccess  &&  Request_Status (pRequest) == 200)
    {
-      char* sText = Request_Text (hRequest);
+      char* sText = Request_Text (pRequest);
 
       if (sText != NULL)
       {
@@ -59,7 +59,7 @@ void Instance_Request (HOST* pHost, HREQUEST hRequest, bool bSuccess)
    }
    else
    {
-      char* sError = Request_Error (hRequest);
+      char* sError = Request_Error (pRequest);
 
       if (sError != NULL)
       {
@@ -68,17 +68,17 @@ void Instance_Request (HOST* pHost, HREQUEST hRequest, bool bSuccess)
       }
    }
 
-   Request_Close (hRequest);
+   Request_Close (pRequest);
 }
 
-void Instance_Socket_Opened (HOST* pHost, HSOCKET hSocket)
+void Instance_Socket_Opened (HOST* pHost, HSOCKET pSocket)
 {
-   Socket_Send_Text (hSocket, "{\"testapi\":\"hello\"}");
+   Socket_Send_Text (pSocket, "{\"testapi\":\"hello\"}");
 }
 
-void Instance_Socket_Received (HOST* pHost, HSOCKET hSocket, bool bBinary, int64_t nSize)
+void Instance_Socket_Received (HOST* pHost, HSOCKET pSocket, bool bBinary, int64_t nSize)
 {
-   char* sText = Socket_Recv_Text (hSocket);
+   char* sText = Socket_Recv_Text (pSocket);
 
    if (sText != NULL)
    {
@@ -87,9 +87,9 @@ void Instance_Socket_Received (HOST* pHost, HSOCKET hSocket, bool bBinary, int64
    }
 }
 
-void Instance_Socket_Failed (HOST* pHost, HSOCKET hSocket)
+void Instance_Socket_Failed (HOST* pHost, HSOCKET pSocket)
 {
-   char* sError = Socket_Error (hSocket);
+   char* sError = Socket_Error (pSocket);
 
    if (sError != NULL)
    {
@@ -98,7 +98,7 @@ void Instance_Socket_Failed (HOST* pHost, HSOCKET hSocket)
    }
 }
 
-void Instance_Socket_Closed (HOST* pHost, HSOCKET hSocket, int32_t wCode, bool bClean)
+void Instance_Socket_Closed (HOST* pHost, HSOCKET pSocket, int32_t nCode, bool bClean)
 {
-   Socket_Free (hSocket);
+   Socket_Free (pSocket);
 }

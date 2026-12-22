@@ -243,16 +243,16 @@ void MapObject_Bound (HMAPOBJECT pObject, double dX, double dY, double dZ)
 
 // --- Orbit ---
 
-void MapObject_Orbit (HMAPOBJECT pObject, double dA, double dB, int64_t tmPeriod, int64_t tmOrigin)
+void MapObject_Orbit (HMAPOBJECT pObject, double dA, double dB, int64_t dttxPeriod, int64_t dttxOrigin)
 {
    PSNEEZE_ABI_MAPOBJECT pMapObject = MapObject_Pointer (pObject);
 
    if (pMapObject != NULL)
    {
-      pMapObject->dA       = dA;
-      pMapObject->dB       = dB;
-      pMapObject->tmPeriod = tmPeriod;
-      pMapObject->tmOrigin = tmOrigin;
+      pMapObject->dA         = dA;
+      pMapObject->dB         = dB;
+      pMapObject->dttxPeriod = dttxPeriod;
+      pMapObject->dttxOrigin = dttxOrigin;
    }
 }
 

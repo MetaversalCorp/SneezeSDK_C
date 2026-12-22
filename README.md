@@ -417,12 +417,12 @@ framing and moves only on a breaking packet-format change. See
 [Versioning](#versioning).
 
 ```c
-const char* getSDKVersion (void);        // "0.2.0" - a literal, never free it
+const char* Sdk_Version (void);        // "0.3.0" - a literal, never free it
 
 #define SNEEZE_SDK_VERSION_MAJOR   0
-#define SNEEZE_SDK_VERSION_MINOR   1
+#define SNEEZE_SDK_VERSION_MINOR   3
 #define SNEEZE_SDK_VERSION_PATCH   0
-#define SNEEZE_SDK_VERSION_STRING  "0.2.0"
+#define SNEEZE_SDK_VERSION_STRING  "0.3.0"
 ```
 
 ### Instance
@@ -436,12 +436,12 @@ void Instance_Open     (HOST* pHost);
 void Instance_Close    (HOST* pHost);
 void Instance_Shutdown (void);
 void Instance_Timer    (HOST* pHost, uint64_t twTimerIx, uint64_t qwParam);
-void Instance_Request  (HOST* pHost, HREQUEST hRequest, bool bSuccess);
+void Instance_Request  (HOST* pHost, HREQUEST pRequest, bool bSuccess);
 
-void Instance_Socket_Opened   (HOST* pHost, HSOCKET hSocket);
-void Instance_Socket_Received (HOST* pHost, HSOCKET hSocket, bool bBinary, int64_t nSize);
-void Instance_Socket_Failed   (HOST* pHost, HSOCKET hSocket);
-void Instance_Socket_Closed   (HOST* pHost, HSOCKET hSocket, int32_t wCode, bool bClean);
+void Instance_Socket_Opened   (HOST* pHost, HSOCKET pSocket);
+void Instance_Socket_Received (HOST* pHost, HSOCKET pSocket, bool bBinary, int64_t nSize);
+void Instance_Socket_Failed   (HOST* pHost, HSOCKET pSocket);
+void Instance_Socket_Closed   (HOST* pHost, HSOCKET pSocket, int32_t nCode, bool bClean);
 ```
 
 ### Console
@@ -526,7 +526,7 @@ void MapObject_Rotation   (HMAPOBJECT pObject, double dX, double dY, double dZ, 
 void MapObject_Scale      (HMAPOBJECT pObject, double dScale);
 void MapObject_Scale_Axes (HMAPOBJECT pObject, double dX, double dY, double dZ);
 void MapObject_Bound      (HMAPOBJECT pObject, double dX, double dY, double dZ);
-void MapObject_Orbit      (HMAPOBJECT pObject, double dA, double dB, int64_t tmPeriod, int64_t tmOrigin);
+void MapObject_Orbit      (HMAPOBJECT pObject, double dA, double dB, int64_t dttxPeriod, int64_t dttxOrigin);
 void MapObject_Properties_Celestial (HMAPOBJECT pObject, float fMass, float fGravity, uint32_t dwColor, float fBrightness, float fReflectivity);
 void MapObject_Properties_Light     (HMAPOBJECT pObject, float fOpeningAngle, float fFalloffAngle, uint32_t dwColor, float fBrightness);
 ```
@@ -548,9 +548,11 @@ bool  Fabric_Node_Close          (HOST* pHost, HNODE qwComposed);
 
 ### Node
 
-See SneezeSDK `docs/api/NODE.md`. `Node_Class` / `Node_ObjectIx` / `Node_IsValid`
-are pure guest-side reads of the handle (`IsValid` is `false` only when the
-creating call failed).
+See SneezeSDK `docs/api/NODE.md`. Writes carry the `_Set` suffix; reads take the
+bare name. Numeric reads return `false` when the node is gone; string reads are
+malloc'd (caller frees) or `NULL` when unset. `Node_Class` / `Node_ObjectIx` /
+`Node_IsValid` are pure guest-side reads of the handle (`IsValid` is `false` only
+when the creating call failed).
 
 ```c
 void Node_Position_Set   (HNODE qwComposed, double dX, double dY, double dZ);
@@ -562,31 +564,48 @@ void Node_Name_Set       (HNODE qwComposed, const char* sName);
 void Node_Resource_Set   (HNODE qwComposed, const char* sUrl);
 void Node_Panel_Set      (HNODE qwComposed, const char* sRml);
 
+bool  Node_Position   (HNODE qwComposed, double* pX, double* pY, double* pZ);
+bool  Node_Rotation   (HNODE qwComposed, double* pX, double* pY, double* pZ, double* pW);
+bool  Node_Scale      (HNODE qwComposed, double* pScale);
+bool  Node_Scale_Axes (HNODE qwComposed, double* pX, double* pY, double* pZ);
+bool  Node_Bound      (HNODE qwComposed, double* pX, double* pY, double* pZ);
+char* Node_Name       (HNODE qwComposed);
+char* Node_Resource   (HNODE qwComposed);
+char* Node_Panel      (HNODE qwComposed);
+
 uint16_t Node_Class    (HNODE qwComposed);
 uint64_t Node_ObjectIx (HNODE qwComposed);
 bool     Node_IsValid  (HNODE qwComposed);
 ```
 
-`Node_Position`, `Node_Rotation`, `Node_Scale`, `Node_Scale_Axes`, `Node_Bound`, `Node_Name`, `Node_Resource`, and `Node_Panel` are the same writes. They remain so a module written against those names still builds, and each is scheduled for removal. Both names send the original ABI method number.
-
 ### Moment
 
 See SneezeSDK `docs/api/MOMENT.md`. `SNEEZE_MOMENT` is a typedef of
-`SNEEZE_ABI_MOMENT` - a 44-byte guest-resident struct held by value. A zeroed
-MOMENT (`Moment_IsValid == false`) is the invalid sentinel. Formatters returning
-`char*` yield an empty string on failure, never `NULL`.
+`SNEEZE_ABI_MOMENT` - an 80-byte guest-resident struct held by value. One host
+call fills the instant on all four scales (`ut` ms since 1970, `wt` 1/64 s since
+1601, `tt` 1/64 s of TT since J2000.0, `mt` 1/100 metaversal second since
+J2000.0) and its UTC, local and MTC breakdowns, so every getter reads a cached
+field. UTC, LOCAL and MTC are zones (ways to display an instant); mt is how one
+is stored. A zeroed MOMENT (`Moment_IsValid == false`) is the invalid sentinel.
+Setters re-cross to the host, which rolls fields over (JS `Date` style; an MTC
+minute of 120 is the next hour and 20 minutes). Formatters returning `char*`
+yield an empty string on failure, never `NULL`.
 
 ```c
 SNEEZE_MOMENT Moment_Null       (void);
-SNEEZE_MOMENT Moment_From_Time  (int64_t tm);
-SNEEZE_MOMENT Moment_From_Date  (int64_t dt);
+SNEEZE_MOMENT Moment_From_Ut    (int64_t ut);
+SNEEZE_MOMENT Moment_From_Wt    (int64_t wt);
+SNEEZE_MOMENT Moment_From_Tt    (int64_t tt);
+SNEEZE_MOMENT Moment_From_Mt    (int64_t mt);
 SNEEZE_MOMENT Moment_From_Parts (int32_t nYear, int32_t nMonth, int32_t nDay, int32_t nHour, int32_t nMinute, int32_t nSecond, enum eSNEEZE_ABI_CHRONO_ZONE eZone);
 SNEEZE_MOMENT Moment_Parse      (const char* sText, enum eSNEEZE_ABI_CHRONO_ZONE eZone);
 
-bool    Moment_IsValid     (const SNEEZE_MOMENT* pMoment);
-int64_t Moment_Time        (const SNEEZE_MOMENT* pMoment);
-int64_t Moment_Date        (const SNEEZE_MOMENT* pMoment);
-int32_t Moment_Zone_Offset (const SNEEZE_MOMENT* pMoment);
+bool    Moment_IsValid (const SNEEZE_MOMENT* pMoment);
+int64_t Moment_Ut      (const SNEEZE_MOMENT* pMoment);
+int64_t Moment_Wt      (const SNEEZE_MOMENT* pMoment);
+int64_t Moment_Tt      (const SNEEZE_MOMENT* pMoment);
+int64_t Moment_Mt      (const SNEEZE_MOMENT* pMoment);
+int32_t Moment_Zone    (const SNEEZE_MOMENT* pMoment);           // local offset from UTC, minutes east
 
 int32_t Moment_Year    (const SNEEZE_MOMENT* pMoment);
 int32_t Moment_Month   (const SNEEZE_MOMENT* pMoment);
@@ -608,6 +627,14 @@ int32_t Moment_Second_Utc  (const SNEEZE_MOMENT* pMoment);
 int32_t Moment_Milli_Utc   (const SNEEZE_MOMENT* pMoment);
 int32_t Moment_Tick_Utc    (const SNEEZE_MOMENT* pMoment);
 
+int32_t Moment_Year_Mtc      (const SNEEZE_MOMENT* pMoment);
+int32_t Moment_Month_Mtc     (const SNEEZE_MOMENT* pMoment);
+int32_t Moment_Day_Mtc       (const SNEEZE_MOMENT* pMoment);
+int32_t Moment_Hour_Mtc      (const SNEEZE_MOMENT* pMoment);
+int32_t Moment_Minute_Mtc    (const SNEEZE_MOMENT* pMoment);
+int32_t Moment_Second_Mtc    (const SNEEZE_MOMENT* pMoment);
+int32_t Moment_Hundredth_Mtc (const SNEEZE_MOMENT* pMoment);
+
 void Moment_Year_Set   (SNEEZE_MOMENT* pMoment, int32_t nYear);
 void Moment_Month_Set  (SNEEZE_MOMENT* pMoment, int32_t nMonth);
 void Moment_Day_Set    (SNEEZE_MOMENT* pMoment, int32_t nDay);
@@ -626,29 +653,44 @@ void Moment_Second_Utc_Set (SNEEZE_MOMENT* pMoment, int32_t nSecond);
 void Moment_Milli_Utc_Set  (SNEEZE_MOMENT* pMoment, int32_t nMilli);
 void Moment_Tick_Utc_Set   (SNEEZE_MOMENT* pMoment, int32_t nTick);
 
-void Moment_Date_Set (SNEEZE_MOMENT* pMoment, int64_t dt);
+void Moment_Year_Mtc_Set      (SNEEZE_MOMENT* pMoment, int32_t nYear);
+void Moment_Month_Mtc_Set     (SNEEZE_MOMENT* pMoment, int32_t nMonth);
+void Moment_Day_Mtc_Set       (SNEEZE_MOMENT* pMoment, int32_t nDay);
+void Moment_Hour_Mtc_Set      (SNEEZE_MOMENT* pMoment, int32_t nHour);
+void Moment_Minute_Mtc_Set    (SNEEZE_MOMENT* pMoment, int32_t nMinute);
+void Moment_Second_Mtc_Set    (SNEEZE_MOMENT* pMoment, int32_t nSecond);
+void Moment_Hundredth_Mtc_Set (SNEEZE_MOMENT* pMoment, int32_t nHundredth);
+
+void Moment_Ut_Set (SNEEZE_MOMENT* pMoment, int64_t ut);
+void Moment_Wt_Set (SNEEZE_MOMENT* pMoment, int64_t wt);
+void Moment_Tt_Set (SNEEZE_MOMENT* pMoment, int64_t tt);
+void Moment_Mt_Set (SNEEZE_MOMENT* pMoment, int64_t mt);
 
 char* Moment_String_Iso (const SNEEZE_MOMENT* pMoment);
 char* Moment_Json       (const SNEEZE_MOMENT* pMoment);
 char* Moment_Format     (const SNEEZE_MOMENT* pMoment, enum eSNEEZE_ABI_CHRONO_ZONE eZone, const char* sSpec);
 char* Moment_String     (const SNEEZE_MOMENT* pMoment);
 char* Moment_String_Utc (const SNEEZE_MOMENT* pMoment);
+char* Moment_String_Mtc (const SNEEZE_MOMENT* pMoment);
 ```
 
 ### Chrono
 
-See SneezeSDK `docs/api/CHRONO.md`. Bare scalars skip the struct; `Now` fills a
-fresh MOMENT.
+See SneezeSDK `docs/api/CHRONO.md`. The four scale reads skip the struct; `Now`
+fills a fresh MOMENT.
 
 ```c
-int64_t       Chrono_Time (HOST* pHost);
-int64_t       Chrono_Date (HOST* pHost);
-SNEEZE_MOMENT Chrono_Now  (HOST* pHost);
+int64_t       Chrono_Ut  (HOST* pHost);
+int64_t       Chrono_Wt  (HOST* pHost);
+int64_t       Chrono_Tt  (HOST* pHost);
+int64_t       Chrono_Mt  (HOST* pHost);
+SNEEZE_MOMENT Chrono_Now (HOST* pHost);
 ```
 
 ### Performance
 
-See SneezeSDK `docs/api/PERFORMANCE.md`.
+See SneezeSDK `docs/api/PERFORMANCE.md`. `Now` is a 100 ns count since the
+fabric's origin; `Origin` is the MOMENT at that origin.
 
 ```c
 int64_t       Performance_Now    (HOST* pHost);
@@ -704,45 +746,45 @@ with `free()`, or `NULL` when there is nothing to report. `Request_Body` returns
 a malloc'd buffer and writes its length to `pnSize`.
 
 ```c
-bool Request_Header_Set  (HREQUEST hRequest, const char* sName, const char* sValue);
-bool Request_Timeout_Set (HREQUEST hRequest, int32_t nMilli);
+bool Request_Header_Set  (HREQUEST pRequest, const char* sName, const char* sValue);
+bool Request_Timeout_Set (HREQUEST pRequest, int32_t nMilli);
 
-bool Request_Send        (HREQUEST hRequest);
-bool Request_Send_Text   (HREQUEST hRequest, const char* sText);
-bool Request_Send_Bytes  (HREQUEST hRequest, const uint8_t* aByte, int32_t nSize);
+bool Request_Send        (HREQUEST pRequest);
+bool Request_Send_Text   (HREQUEST pRequest, const char* sText);
+bool Request_Send_Bytes  (HREQUEST pRequest, const uint8_t* aByte, int32_t nSize);
 
-bool Request_Abort       (HREQUEST hRequest);
-bool Request_Close       (HREQUEST hRequest);
+bool Request_Abort       (HREQUEST pRequest);
+bool Request_Close       (HREQUEST pRequest);
 
-enum eSNEEZE_ABI_REQUEST_STATE Request_State (HREQUEST hRequest);
+enum eSNEEZE_ABI_REQUEST_STATE Request_State (HREQUEST pRequest);
 
-int32_t  Request_Status       (HREQUEST hRequest);
-char*    Request_Status_Text  (HREQUEST hRequest);
-char*    Request_Url          (HREQUEST hRequest);
-char*    Request_Header       (HREQUEST hRequest, const char* sName);
-char*    Request_Header_All   (HREQUEST hRequest);
-uint8_t* Request_Body         (HREQUEST hRequest, int32_t* pnSize);
-char*    Request_Text         (HREQUEST hRequest);
-int64_t  Request_Size         (HREQUEST hRequest);
-char*    Request_Content_Type (HREQUEST hRequest);
-char*    Request_Error        (HREQUEST hRequest);
-bool     Request_IsCached     (HREQUEST hRequest);
-bool     Request_IsValid      (HREQUEST hRequest);
+int32_t  Request_Status       (HREQUEST pRequest);
+char*    Request_Status_Text  (HREQUEST pRequest);
+char*    Request_Url          (HREQUEST pRequest);
+char*    Request_Header       (HREQUEST pRequest, const char* sName);
+char*    Request_Header_All   (HREQUEST pRequest);
+uint8_t* Request_Body         (HREQUEST pRequest, int32_t* pnSize);
+char*    Request_Text         (HREQUEST pRequest);
+int64_t  Request_Size         (HREQUEST pRequest);
+char*    Request_Content_Type (HREQUEST pRequest);
+char*    Request_Error        (HREQUEST pRequest);
+bool     Request_IsCached     (HREQUEST pRequest);
+bool     Request_IsValid      (HREQUEST pRequest);
 ```
 
 ```c
 void Instance_Open (HOST* pHost)
 {
-   HREQUEST hRequest = Network_Request_Open (pHost, kSNEEZE_ABI_REQUEST_VERB_GET, "api/state");
+   HREQUEST pRequest = Network_Request_Open (pHost, kSNEEZE_ABI_REQUEST_VERB_GET, "api/state");
 
-   Request_Send (hRequest);
+   Request_Send (pRequest);
 }
 
-void Instance_Request (HOST* pHost, HREQUEST hRequest, bool bSuccess)
+void Instance_Request (HOST* pHost, HREQUEST pRequest, bool bSuccess)
 {
-   if (bSuccess  &&  Request_Status (hRequest) == 200)
+   if (bSuccess  &&  Request_Status (pRequest) == 200)
    {
-      char* sText = Request_Text (hRequest);
+      char* sText = Request_Text (pRequest);
 
       if (sText != NULL)
       {
@@ -751,7 +793,7 @@ void Instance_Request (HOST* pHost, HREQUEST hRequest, bool bSuccess)
       }
    }
 
-   Request_Close (hRequest);
+   Request_Close (pRequest);
 }
 ```
 
@@ -775,21 +817,21 @@ request getters: malloc'd, freed by the caller with `free()`, `NULL` when there 
 nothing to report.
 
 ```c
-bool Socket_Send_Text  (HSOCKET hSocket, const char* sText);
-bool Socket_Send_Bytes (HSOCKET hSocket, const uint8_t* aByte, int32_t nSize);
+bool Socket_Send_Text  (HSOCKET pSocket, const char* sText);
+bool Socket_Send_Bytes (HSOCKET pSocket, const uint8_t* aByte, int32_t nSize);
 
-bool Socket_Close      (HSOCKET hSocket, int32_t wCode, const char* sReason);
-bool Socket_Free       (HSOCKET hSocket);
+bool Socket_Close      (HSOCKET pSocket, int32_t nCode, const char* sReason);
+bool Socket_Free       (HSOCKET pSocket);
 
-enum eSNEEZE_ABI_SOCKET_STATE Socket_State (HSOCKET hSocket);
+enum eSNEEZE_ABI_SOCKET_STATE Socket_State (HSOCKET pSocket);
 
-uint8_t* Socket_Recv      (HSOCKET hSocket, int32_t* pnSize);
-char*    Socket_Recv_Text (HSOCKET hSocket);
-int64_t  Socket_Buffered  (HSOCKET hSocket);
-char*    Socket_Url       (HSOCKET hSocket);
-char*    Socket_Protocol  (HSOCKET hSocket);
-char*    Socket_Error     (HSOCKET hSocket);
-bool     Socket_IsValid   (HSOCKET hSocket);
+uint8_t* Socket_Recv      (HSOCKET pSocket, int32_t* pnSize);
+char*    Socket_Recv_Text (HSOCKET pSocket);
+int64_t  Socket_Buffered  (HSOCKET pSocket);
+char*    Socket_Url       (HSOCKET pSocket);
+char*    Socket_Protocol  (HSOCKET pSocket);
+char*    Socket_Error     (HSOCKET pSocket);
+bool     Socket_IsValid   (HSOCKET pSocket);
 ```
 
 ```c
@@ -798,14 +840,14 @@ void Instance_Open (HOST* pHost)
    Network_Socket_Open (pHost, "wss://example.com/chat");
 }
 
-void Instance_Socket_Opened (HOST* pHost, HSOCKET hSocket)
+void Instance_Socket_Opened (HOST* pHost, HSOCKET pSocket)
 {
-   Socket_Send_Text (hSocket, "{\"join\":\"lobby\"}");
+   Socket_Send_Text (pSocket, "{\"join\":\"lobby\"}");
 }
 
-void Instance_Socket_Received (HOST* pHost, HSOCKET hSocket, bool bBinary, int64_t nSize)
+void Instance_Socket_Received (HOST* pHost, HSOCKET pSocket, bool bBinary, int64_t nSize)
 {
-   char* sText = Socket_Recv_Text (hSocket);
+   char* sText = Socket_Recv_Text (pSocket);
 
    if (sText != NULL)
    {
@@ -814,9 +856,9 @@ void Instance_Socket_Received (HOST* pHost, HSOCKET hSocket, bool bBinary, int64
    }
 }
 
-void Instance_Socket_Closed (HOST* pHost, HSOCKET hSocket, int32_t wCode, bool bClean)
+void Instance_Socket_Closed (HOST* pHost, HSOCKET pSocket, int32_t nCode, bool bClean)
 {
-   Socket_Free (hSocket);
+   Socket_Free (pSocket);
 }
 ```
 
@@ -864,9 +906,9 @@ const char* Agent_Platform        (HOST* pHost);
 const char* Agent_Language        (HOST* pHost);
 
 // MODULE - see docs/api/MODULE.md
-int32_t     Modules_Count (HOST* pHost);
-const char* Module_Url    (HOST* pHost, int32_t nIz);
-const char* Module_Hash   (HOST* pHost, int32_t nIz);
+int32_t     Module_Count (HOST* pHost);
+const char* Module_Url   (HOST* pHost, int32_t nIz);
+const char* Module_Hash  (HOST* pHost, int32_t nIz);
 ```
 
 ### Scene (reserved)
@@ -921,7 +963,7 @@ Two versions travel with a module, on separate axes:
 
 void Instance_Open (HOST* pHost)
 {
-   Console_Log (pHost, getSDKVersion ());        // "0.2.0"
+   Console_Log (pHost, Sdk_Version ());        // "0.3.0"
 
 #if SNEEZE_SDK_VERSION_MAJOR >= 1
    // compile-time branch on the SDK release
@@ -929,7 +971,7 @@ void Instance_Open (HOST* pHost)
 }
 ```
 
-`getSDKVersion` returns a string literal with static storage - do not free it.
+`Sdk_Version` returns a string literal with static storage - do not free it.
 
 ### Setting it
 

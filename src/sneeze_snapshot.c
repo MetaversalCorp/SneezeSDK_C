@@ -493,7 +493,7 @@ const char* Agent_Engine_Version  (HOST* pHost) { (void) pHost; return Safe (Sto
 const char* Agent_Platform        (HOST* pHost) { (void) pHost; return Safe (Store ()->Agent.sPlatform); }
 const char* Agent_Language        (HOST* pHost) { (void) pHost; return Safe (Store ()->Agent.sLanguage); }
 
-int32_t Modules_Count (HOST* pHost) { (void) pHost; return Store ()->nModule; }
+int32_t Module_Count (HOST* pHost) { (void) pHost; return Store ()->nModule; }
 
 const char* Module_Url (HOST* pHost, int32_t nIz)
 {

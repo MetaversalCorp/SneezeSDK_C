@@ -118,7 +118,7 @@ bool Storage_Remove (HOST* pHost, enum eSNEEZE_ABI_SILO_SCOPE eScope, const char
    return Packet_Send (&Packet) != 0;
 }
 
-static int64_t Storage_Get_Into (HOST* pHost, enum eSNEEZE_ABI_SILO_SCOPE eScope, const char* sPath, uint8_t* aByte, int32_t nSize)
+static int64_t Storage_Value_Into (HOST* pHost, enum eSNEEZE_ABI_SILO_SCOPE eScope, const char* sPath, uint8_t* aByte, int32_t nSize)
 {
    SNEEZE_PACKET Packet;
 
@@ -139,7 +139,7 @@ char* Storage_Get (HOST* pHost, enum eSNEEZE_ABI_SILO_SCOPE eScope, const char* 
 
    if (aByte != NULL)
    {
-      int64_t nProbe = Storage_Get_Into (pHost, eScope, sPath, aByte, nCapacity);
+      int64_t nProbe = Storage_Value_Into (pHost, eScope, sPath, aByte, nCapacity);
 
       if (nProbe > 0)
       {
@@ -155,7 +155,7 @@ char* Storage_Get (HOST* pHost, enum eSNEEZE_ABI_SILO_SCOPE eScope, const char* 
                aByte     = aLarger;
                nCapacity = (int32_t) nSizeNeeded;
 
-               int64_t nAgain = Storage_Get_Into (pHost, eScope, sPath, aByte, nCapacity);
+               int64_t nAgain = Storage_Value_Into (pHost, eScope, sPath, aByte, nCapacity);
 
                if (nAgain > 0)
                {
@@ -207,7 +207,7 @@ bool Data_Has (HOST* pHost, const char* sPath)
    return Packet_Send (&Packet) != 0;
 }
 
-static int64_t Data_Get_Into (HOST* pHost, const char* sPath, uint8_t* aByte, int32_t nSize)
+static int64_t Data_Value_Into (HOST* pHost, const char* sPath, uint8_t* aByte, int32_t nSize)
 {
    SNEEZE_PACKET Packet;
 
@@ -227,7 +227,7 @@ char* Data_Get (HOST* pHost, const char* sPath)
 
    if (aByte != NULL)
    {
-      int64_t nProbe = Data_Get_Into (pHost, sPath, aByte, nCapacity);
+      int64_t nProbe = Data_Value_Into (pHost, sPath, aByte, nCapacity);
 
       if (nProbe > 0)
       {
@@ -243,7 +243,7 @@ char* Data_Get (HOST* pHost, const char* sPath)
                aByte     = aLarger;
                nCapacity = (int32_t) nSizeNeeded;
 
-               int64_t nAgain = Data_Get_Into (pHost, sPath, aByte, nCapacity);
+               int64_t nAgain = Data_Value_Into (pHost, sPath, aByte, nCapacity);
 
                if (nAgain > 0)
                {
@@ -298,7 +298,7 @@ bool Services_Has (HOST* pHost, const char* sName)
    return Packet_Send (&Packet) != 0;
 }
 
-static int64_t Services_Get_Into (HOST* pHost, const char* sName, uint8_t* aByte, int32_t nSize)
+static int64_t Services_Value_Into (HOST* pHost, const char* sName, uint8_t* aByte, int32_t nSize)
 {
    SNEEZE_PACKET Packet;
 
@@ -318,7 +318,7 @@ char* Services_Get (HOST* pHost, const char* sName)
 
    if (aByte != NULL)
    {
-      int64_t nProbe = Services_Get_Into (pHost, sName, aByte, nCapacity);
+      int64_t nProbe = Services_Value_Into (pHost, sName, aByte, nCapacity);
 
       if (nProbe > 0)
       {
@@ -334,7 +334,7 @@ char* Services_Get (HOST* pHost, const char* sName)
                aByte     = aLarger;
                nCapacity = (int32_t) nSizeNeeded;
 
-               int64_t nAgain = Services_Get_Into (pHost, sName, aByte, nCapacity);
+               int64_t nAgain = Services_Value_Into (pHost, sName, aByte, nCapacity);
 
                if (nAgain > 0)
                {
@@ -573,60 +573,6 @@ void Node_Panel_Set (HNODE qwComposed, const char* sRml)
    Packet_Send (&Packet);
 }
 
-#if defined (_MSC_VER) && !defined (__clang__)
-#pragma warning (push)
-#pragma warning (disable: 4996)
-#elif defined (__GNUC__) || defined (__clang__)
-#pragma GCC diagnostic push
-#pragma GCC diagnostic ignored "-Wdeprecated-declarations"
-#endif
-
-void Node_Position (HNODE qwComposed, double dX, double dY, double dZ)
-{
-   Node_Position_Set (qwComposed, dX, dY, dZ);
-}
-
-void Node_Rotation (HNODE qwComposed, double dX, double dY, double dZ, double dW)
-{
-   Node_Rotation_Set (qwComposed, dX, dY, dZ, dW);
-}
-
-void Node_Scale (HNODE qwComposed, double dScale)
-{
-   Node_Scale_Set (qwComposed, dScale);
-}
-
-void Node_Scale_Axes (HNODE qwComposed, double dX, double dY, double dZ)
-{
-   Node_Scale_Axes_Set (qwComposed, dX, dY, dZ);
-}
-
-void Node_Bound (HNODE qwComposed, double dX, double dY, double dZ)
-{
-   Node_Bound_Set (qwComposed, dX, dY, dZ);
-}
-
-void Node_Name (HNODE qwComposed, const char* sName)
-{
-   Node_Name_Set (qwComposed, sName);
-}
-
-void Node_Resource (HNODE qwComposed, const char* sUrl)
-{
-   Node_Resource_Set (qwComposed, sUrl);
-}
-
-void Node_Panel (HNODE qwComposed, const char* sRml)
-{
-   Node_Panel_Set (qwComposed, sRml);
-}
-
-#if defined (_MSC_VER) && !defined (__clang__)
-#pragma warning (pop)
-#elif defined (__GNUC__) || defined (__clang__)
-#pragma GCC diagnostic pop
-#endif
-
 static bool Node_Doubles (HNODE qwComposed, uint16_t wMethod, double* pValue, int32_t nCount)
 {
    bool bResult = false;
@@ -717,7 +663,7 @@ static char* Node_Text (HNODE qwComposed, uint16_t wMethod)
    return sResult;
 }
 
-bool Node_Position_Get (HNODE qwComposed, double* pX, double* pY, double* pZ)
+bool Node_Position (HNODE qwComposed, double* pX, double* pY, double* pZ)
 {
    double aValue[3] = { 0.0, 0.0, 0.0 };
    bool   bResult   = Node_Doubles (qwComposed, kSNEEZE_ABI_METHOD_NODE_POSITION_GET, aValue, 3);
@@ -732,7 +678,7 @@ bool Node_Position_Get (HNODE qwComposed, double* pX, double* pY, double* pZ)
    return bResult;
 }
 
-bool Node_Rotation_Get (HNODE qwComposed, double* pX, double* pY, double* pZ, double* pW)
+bool Node_Rotation (HNODE qwComposed, double* pX, double* pY, double* pZ, double* pW)
 {
    double aValue[4] = { 0.0, 0.0, 0.0, 1.0 };
    bool   bResult   = Node_Doubles (qwComposed, kSNEEZE_ABI_METHOD_NODE_ROTATION_GET, aValue, 4);
@@ -748,7 +694,7 @@ bool Node_Rotation_Get (HNODE qwComposed, double* pX, double* pY, double* pZ, do
    return bResult;
 }
 
-bool Node_Scale_Get (HNODE qwComposed, double* pScale)
+bool Node_Scale (HNODE qwComposed, double* pScale)
 {
    double dScale  = 0.0;
    bool   bResult = Node_Doubles (qwComposed, kSNEEZE_ABI_METHOD_NODE_SCALE_GET, &dScale, 1);
@@ -759,7 +705,7 @@ bool Node_Scale_Get (HNODE qwComposed, double* pScale)
    return bResult;
 }
 
-bool Node_Scale_Axes_Get (HNODE qwComposed, double* pX, double* pY, double* pZ)
+bool Node_Scale_Axes (HNODE qwComposed, double* pX, double* pY, double* pZ)
 {
    double aValue[3] = { 0.0, 0.0, 0.0 };
    bool   bResult   = Node_Doubles (qwComposed, kSNEEZE_ABI_METHOD_NODE_SCALE_AXES_GET, aValue, 3);
@@ -774,7 +720,7 @@ bool Node_Scale_Axes_Get (HNODE qwComposed, double* pX, double* pY, double* pZ)
    return bResult;
 }
 
-bool Node_Bound_Get (HNODE qwComposed, double* pX, double* pY, double* pZ)
+bool Node_Bound (HNODE qwComposed, double* pX, double* pY, double* pZ)
 {
    double aValue[3] = { 0.0, 0.0, 0.0 };
    bool   bResult   = Node_Doubles (qwComposed, kSNEEZE_ABI_METHOD_NODE_BOUND_GET, aValue, 3);
@@ -789,17 +735,17 @@ bool Node_Bound_Get (HNODE qwComposed, double* pX, double* pY, double* pZ)
    return bResult;
 }
 
-char* Node_Name_Get (HNODE qwComposed)
+char* Node_Name (HNODE qwComposed)
 {
    return Node_Text (qwComposed, kSNEEZE_ABI_METHOD_NODE_NAME_GET);
 }
 
-char* Node_Resource_Get (HNODE qwComposed)
+char* Node_Resource (HNODE qwComposed)
 {
    return Node_Text (qwComposed, kSNEEZE_ABI_METHOD_NODE_RESOURCE_GET);
 }
 
-char* Node_Panel_Get (HNODE qwComposed)
+char* Node_Panel (HNODE qwComposed)
 {
    return Node_Text (qwComposed, kSNEEZE_ABI_METHOD_NODE_PANEL_GET);
 }
@@ -809,31 +755,26 @@ uint64_t Node_ObjectIx (HNODE qwComposed) { return SNEEZE_OBJECTIX_INDEX (qwComp
 bool     Node_IsValid  (HNODE qwComposed) { return (qwComposed != SNEEZE_OBJECTIX_ERROR)  &&  (qwComposed != 0); }
 
 // ---------------------------------------------------------------------------
-// CHRONO - the wall clock. Bare scalars (Time/Date) skip the struct; Now fills
-// a fresh MOMENT. The civil breakdown / formatting / parsing of a MOMENT lives
-// in sneeze_moment.c (fabric-agnostic); only the wall-clock reads here carry the
-// fabric.
+// CHRONO - the clock, read on any of the four scales. The scalar reads skip the
+// struct; Now fills a fresh MOMENT. The breakdown / formatting / parsing of a
+// MOMENT lives in sneeze_moment.c (fabric-agnostic); only the clock reads here
+// carry the fabric.
 // ---------------------------------------------------------------------------
 
-int64_t Chrono_Time (HOST* pHost)
+static int64_t Chrono_Scale (HOST* pHost, uint16_t wMethod)
 {
    SNEEZE_PACKET Packet;
 
-   Packet_New         (&Packet, kSNEEZE_ABI_TYPE_CHRONO, kSNEEZE_ABI_METHOD_CHRONO_TIME);
+   Packet_New         (&Packet, kSNEEZE_ABI_TYPE_CHRONO, wMethod);
    Packet_Write_Qword (&Packet, pHost->twFabricIx);
 
    return Packet_Send (&Packet);
 }
 
-int64_t Chrono_Date (HOST* pHost)
-{
-   SNEEZE_PACKET Packet;
-
-   Packet_New         (&Packet, kSNEEZE_ABI_TYPE_CHRONO, kSNEEZE_ABI_METHOD_CHRONO_DATE);
-   Packet_Write_Qword (&Packet, pHost->twFabricIx);
-
-   return Packet_Send (&Packet);
-}
+int64_t Chrono_Ut (HOST* pHost) { return Chrono_Scale (pHost, kSNEEZE_ABI_METHOD_CHRONO_UT); }
+int64_t Chrono_Wt (HOST* pHost) { return Chrono_Scale (pHost, kSNEEZE_ABI_METHOD_CHRONO_WT); }
+int64_t Chrono_Tt (HOST* pHost) { return Chrono_Scale (pHost, kSNEEZE_ABI_METHOD_CHRONO_TT); }
+int64_t Chrono_Mt (HOST* pHost) { return Chrono_Scale (pHost, kSNEEZE_ABI_METHOD_CHRONO_MT); }
 
 SNEEZE_MOMENT Chrono_Now (HOST* pHost)
 {
@@ -947,24 +888,24 @@ HREQUEST Network_Request_Open_Ex (HOST* pHost, enum eSNEEZE_ABI_REQUEST_VERB eVe
 // ---------------------------------------------------------------------------
 
 // The shape shared by every handle-only scalar read (state/status/size/cached).
-static int64_t Request_Scalar (HREQUEST hRequest, uint16_t wMethod)
+static int64_t Request_Scalar (HREQUEST pRequest, uint16_t wMethod)
 {
    SNEEZE_PACKET Packet;
 
    Packet_New         (&Packet, kSNEEZE_ABI_TYPE_NETWORK, wMethod);
-   Packet_Write_Qword (&Packet, hRequest);
+   Packet_Write_Qword (&Packet, pRequest);
 
    return Packet_Send (&Packet);
 }
 
 // One out-buffer read. sName carries the header name for HEADER_GET and is NULL
 // for every other read, which takes no argument beyond the handle.
-static int64_t Request_Value_Into (HREQUEST hRequest, uint16_t wMethod, const char* sName, uint8_t* aByte, int32_t nSize)
+static int64_t Request_Value_Into (HREQUEST pRequest, uint16_t wMethod, const char* sName, uint8_t* aByte, int32_t nSize)
 {
    SNEEZE_PACKET Packet;
 
    Packet_New         (&Packet, kSNEEZE_ABI_TYPE_NETWORK, wMethod);
-   Packet_Write_Qword (&Packet, hRequest);
+   Packet_Write_Qword (&Packet, pRequest);
 
    if (sName != NULL)
    {
@@ -979,7 +920,7 @@ static int64_t Request_Value_Into (HREQUEST hRequest, uint16_t wMethod, const ch
 // The Storage_Get dance: one probe into a small buffer, then one exact re-read if
 // the value did not fit. Every string read this way is header-sized, so the probe
 // almost always wins. Returns a malloc'd, NUL-terminated string, or NULL.
-static char* Request_Value_Get (HREQUEST hRequest, uint16_t wMethod, const char* sName)
+static char* Request_Value_Get (HREQUEST pRequest, uint16_t wMethod, const char* sName)
 {
    char*    sResult   = NULL;
    int32_t  nCapacity = 256;
@@ -987,7 +928,7 @@ static char* Request_Value_Get (HREQUEST hRequest, uint16_t wMethod, const char*
 
    if (aByte != NULL)
    {
-      int64_t nProbe = Request_Value_Into (hRequest, wMethod, sName, aByte, nCapacity);
+      int64_t nProbe = Request_Value_Into (pRequest, wMethod, sName, aByte, nCapacity);
 
       if (nProbe > 0)
       {
@@ -1003,7 +944,7 @@ static char* Request_Value_Get (HREQUEST hRequest, uint16_t wMethod, const char*
                aByte     = aLarger;
                nCapacity = (int32_t) nSizeNeeded;
 
-               int64_t nAgain = Request_Value_Into (hRequest, wMethod, sName, aByte, nCapacity);
+               int64_t nAgain = Request_Value_Into (pRequest, wMethod, sName, aByte, nCapacity);
 
                if (nAgain > 0)
                {
@@ -1040,95 +981,95 @@ static char* Request_Value_Get (HREQUEST hRequest, uint16_t wMethod, const char*
    return sResult;
 }
 
-bool Request_Header_Set (HREQUEST hRequest, const char* sName, const char* sValue)
+bool Request_Header_Set (HREQUEST pRequest, const char* sName, const char* sValue)
 {
    SNEEZE_PACKET Packet;
 
    Packet_New         (&Packet, kSNEEZE_ABI_TYPE_NETWORK, kSNEEZE_ABI_METHOD_NETWORK_REQUEST_HEADER_SET);
-   Packet_Write_Qword (&Packet, hRequest);
+   Packet_Write_Qword (&Packet, pRequest);
    Packet_Write_Text  (&Packet, sName);
    Packet_Write_Text  (&Packet, sValue);
 
    return Packet_Send (&Packet) != 0;
 }
 
-bool Request_Timeout_Set (HREQUEST hRequest, int32_t nMilli)
+bool Request_Timeout_Set (HREQUEST pRequest, int32_t nMilli)
 {
    SNEEZE_PACKET Packet;
 
    Packet_New          (&Packet, kSNEEZE_ABI_TYPE_NETWORK, kSNEEZE_ABI_METHOD_NETWORK_REQUEST_TIMEOUT_SET);
-   Packet_Write_Qword  (&Packet, hRequest);
+   Packet_Write_Qword  (&Packet, pRequest);
    Packet_Write_Number (&Packet, nMilli);
 
    return Packet_Send (&Packet) != 0;
 }
 
-static bool Request_Issue (HREQUEST hRequest, const uint8_t* aByte, int32_t nSize)
+static bool Request_Issue (HREQUEST pRequest, const uint8_t* aByte, int32_t nSize)
 {
    SNEEZE_PACKET Packet;
 
    Packet_New         (&Packet, kSNEEZE_ABI_TYPE_NETWORK, kSNEEZE_ABI_METHOD_NETWORK_REQUEST_SEND);
-   Packet_Write_Qword (&Packet, hRequest);
+   Packet_Write_Qword (&Packet, pRequest);
    Packet_Write_Bytes (&Packet, aByte, nSize);
 
    return Packet_Send (&Packet) != 0;
 }
 
-bool Request_Send (HREQUEST hRequest)
+bool Request_Send (HREQUEST pRequest)
 {
-   return Request_Issue (hRequest, NULL, 0);
+   return Request_Issue (pRequest, NULL, 0);
 }
 
-bool Request_Send_Text (HREQUEST hRequest, const char* sText)
+bool Request_Send_Text (HREQUEST pRequest, const char* sText)
 {
-   return Request_Issue (hRequest, (const uint8_t*) sText, (sText != NULL) ? (int32_t) strlen (sText) : 0);
+   return Request_Issue (pRequest, (const uint8_t*) sText, (sText != NULL) ? (int32_t) strlen (sText) : 0);
 }
 
-bool Request_Send_Bytes (HREQUEST hRequest, const uint8_t* aByte, int32_t nSize)
+bool Request_Send_Bytes (HREQUEST pRequest, const uint8_t* aByte, int32_t nSize)
 {
-   return Request_Issue (hRequest, aByte, nSize);
+   return Request_Issue (pRequest, aByte, nSize);
 }
 
-bool Request_Abort (HREQUEST hRequest)
+bool Request_Abort (HREQUEST pRequest)
 {
-   return Request_Scalar (hRequest, kSNEEZE_ABI_METHOD_NETWORK_REQUEST_ABORT) != 0;
+   return Request_Scalar (pRequest, kSNEEZE_ABI_METHOD_NETWORK_REQUEST_ABORT) != 0;
 }
 
-bool Request_Close (HREQUEST hRequest)
+bool Request_Close (HREQUEST pRequest)
 {
-   return Request_Scalar (hRequest, kSNEEZE_ABI_METHOD_NETWORK_REQUEST_CLOSE) != 0;
+   return Request_Scalar (pRequest, kSNEEZE_ABI_METHOD_NETWORK_REQUEST_CLOSE) != 0;
 }
 
-enum eSNEEZE_ABI_REQUEST_STATE Request_State (HREQUEST hRequest)
+enum eSNEEZE_ABI_REQUEST_STATE Request_State (HREQUEST pRequest)
 {
-   return (enum eSNEEZE_ABI_REQUEST_STATE) Request_Scalar (hRequest, kSNEEZE_ABI_METHOD_NETWORK_REQUEST_STATE);
+   return (enum eSNEEZE_ABI_REQUEST_STATE) Request_Scalar (pRequest, kSNEEZE_ABI_METHOD_NETWORK_REQUEST_STATE);
 }
 
-int32_t Request_Status   (HREQUEST hRequest) { return (int32_t) Request_Scalar (hRequest, kSNEEZE_ABI_METHOD_NETWORK_REQUEST_STATUS); }
-int64_t Request_Size     (HREQUEST hRequest) { return           Request_Scalar (hRequest, kSNEEZE_ABI_METHOD_NETWORK_REQUEST_SIZE); }
-bool    Request_IsCached (HREQUEST hRequest) { return           Request_Scalar (hRequest, kSNEEZE_ABI_METHOD_NETWORK_REQUEST_IS_CACHED) != 0; }
-bool    Request_IsValid  (HREQUEST hRequest) { return hRequest != 0; }
+int32_t Request_Status   (HREQUEST pRequest) { return (int32_t) Request_Scalar (pRequest, kSNEEZE_ABI_METHOD_NETWORK_REQUEST_STATUS); }
+int64_t Request_Size     (HREQUEST pRequest) { return           Request_Scalar (pRequest, kSNEEZE_ABI_METHOD_NETWORK_REQUEST_SIZE); }
+bool    Request_IsCached (HREQUEST pRequest) { return           Request_Scalar (pRequest, kSNEEZE_ABI_METHOD_NETWORK_REQUEST_IS_CACHED) != 0; }
+bool    Request_IsValid  (HREQUEST pRequest) { return pRequest != 0; }
 
-char* Request_Status_Text  (HREQUEST hRequest) { return Request_Value_Get (hRequest, kSNEEZE_ABI_METHOD_NETWORK_REQUEST_STATUS_TEXT,  NULL); }
-char* Request_Url          (HREQUEST hRequest) { return Request_Value_Get (hRequest, kSNEEZE_ABI_METHOD_NETWORK_REQUEST_URL,          NULL); }
-char* Request_Header_All   (HREQUEST hRequest) { return Request_Value_Get (hRequest, kSNEEZE_ABI_METHOD_NETWORK_REQUEST_HEADER_ALL,   NULL); }
-char* Request_Content_Type (HREQUEST hRequest) { return Request_Value_Get (hRequest, kSNEEZE_ABI_METHOD_NETWORK_REQUEST_CONTENT_TYPE, NULL); }
-char* Request_Error        (HREQUEST hRequest) { return Request_Value_Get (hRequest, kSNEEZE_ABI_METHOD_NETWORK_REQUEST_ERROR,        NULL); }
+char* Request_Status_Text  (HREQUEST pRequest) { return Request_Value_Get (pRequest, kSNEEZE_ABI_METHOD_NETWORK_REQUEST_STATUS_TEXT,  NULL); }
+char* Request_Url          (HREQUEST pRequest) { return Request_Value_Get (pRequest, kSNEEZE_ABI_METHOD_NETWORK_REQUEST_URL,          NULL); }
+char* Request_Header_All   (HREQUEST pRequest) { return Request_Value_Get (pRequest, kSNEEZE_ABI_METHOD_NETWORK_REQUEST_HEADER_ALL,   NULL); }
+char* Request_Content_Type (HREQUEST pRequest) { return Request_Value_Get (pRequest, kSNEEZE_ABI_METHOD_NETWORK_REQUEST_CONTENT_TYPE, NULL); }
+char* Request_Error        (HREQUEST pRequest) { return Request_Value_Get (pRequest, kSNEEZE_ABI_METHOD_NETWORK_REQUEST_ERROR,        NULL); }
 
-char* Request_Header (HREQUEST hRequest, const char* sName)
+char* Request_Header (HREQUEST pRequest, const char* sName)
 {
-   return Request_Value_Get (hRequest, kSNEEZE_ABI_METHOD_NETWORK_REQUEST_HEADER_GET, sName);
+   return Request_Value_Get (pRequest, kSNEEZE_ABI_METHOD_NETWORK_REQUEST_HEADER_GET, sName);
 }
 
 // Bodies are the one read that can be megabytes, so this asks for the size first
 // (a zero-length buffer is a size query the host answers without writing) and
 // then reads it exactly, rather than probing into a small buffer the way the
 // header-sized strings above do.
-uint8_t* Request_Body (HREQUEST hRequest, int32_t* pnSize)
+uint8_t* Request_Body (HREQUEST pRequest, int32_t* pnSize)
 {
    uint8_t* aResult = NULL;
    int32_t  nSize   = 0;
-   int64_t  nNeeded = Request_Value_Into (hRequest, kSNEEZE_ABI_METHOD_NETWORK_REQUEST_BODY, NULL, NULL, 0);
+   int64_t  nNeeded = Request_Value_Into (pRequest, kSNEEZE_ABI_METHOD_NETWORK_REQUEST_BODY, NULL, NULL, 0);
 
    if (nNeeded > 0)
    {
@@ -1136,7 +1077,7 @@ uint8_t* Request_Body (HREQUEST hRequest, int32_t* pnSize)
 
       if (aByte != NULL)
       {
-         int64_t nRead = Request_Value_Into (hRequest, kSNEEZE_ABI_METHOD_NETWORK_REQUEST_BODY, NULL, aByte, (int32_t) nNeeded);
+         int64_t nRead = Request_Value_Into (pRequest, kSNEEZE_ABI_METHOD_NETWORK_REQUEST_BODY, NULL, aByte, (int32_t) nNeeded);
 
          // The body cannot grow between the two calls (the host snapshots it on
          // completion), so a short read means the handle went away underneath us.
@@ -1160,11 +1101,11 @@ uint8_t* Request_Body (HREQUEST hRequest, int32_t* pnSize)
    return aResult;
 }
 
-char* Request_Text (HREQUEST hRequest)
+char* Request_Text (HREQUEST pRequest)
 {
    char*    sResult = NULL;
    int32_t  nSize   = 0;
-   uint8_t* aBody   = Request_Body (hRequest, &nSize);
+   uint8_t* aBody   = Request_Body (pRequest, &nSize);
 
    if (aBody != NULL)
    {
@@ -1207,28 +1148,28 @@ HSOCKET Network_Socket_Open_Ex (HOST* pHost, const char* sUrl, const char* sProt
 
 // The three shapes every socket method past the open takes, mirroring REQUEST's:
 // a handle-only scalar, an out-buffer read, and the probe-then-reread string.
-static int64_t Socket_Scalar (HSOCKET hSocket, uint16_t wMethod)
+static int64_t Socket_Scalar (HSOCKET pSocket, uint16_t wMethod)
 {
    SNEEZE_PACKET Packet;
 
    Packet_New         (&Packet, kSNEEZE_ABI_TYPE_NETWORK, wMethod);
-   Packet_Write_Qword (&Packet, hSocket);
+   Packet_Write_Qword (&Packet, pSocket);
 
    return Packet_Send (&Packet);
 }
 
-static int64_t Socket_Value_Into (HSOCKET hSocket, uint16_t wMethod, uint8_t* aByte, int32_t nSize)
+static int64_t Socket_Value_Into (HSOCKET pSocket, uint16_t wMethod, uint8_t* aByte, int32_t nSize)
 {
    SNEEZE_PACKET Packet;
 
    Packet_New         (&Packet, kSNEEZE_ABI_TYPE_NETWORK, wMethod);
-   Packet_Write_Qword (&Packet, hSocket);
+   Packet_Write_Qword (&Packet, pSocket);
    Packet_Write_Bytes (&Packet, aByte, nSize);
 
    return Packet_Send (&Packet);
 }
 
-static char* Socket_Value_Get (HSOCKET hSocket, uint16_t wMethod)
+static char* Socket_Value_Get (HSOCKET pSocket, uint16_t wMethod)
 {
    char*    sResult   = NULL;
    int32_t  nCapacity = 256;
@@ -1236,7 +1177,7 @@ static char* Socket_Value_Get (HSOCKET hSocket, uint16_t wMethod)
 
    if (aByte != NULL)
    {
-      int64_t nProbe = Socket_Value_Into (hSocket, wMethod, aByte, nCapacity);
+      int64_t nProbe = Socket_Value_Into (pSocket, wMethod, aByte, nCapacity);
 
       if (nProbe > 0)
       {
@@ -1252,7 +1193,7 @@ static char* Socket_Value_Get (HSOCKET hSocket, uint16_t wMethod)
                aByte     = aLarger;
                nCapacity = (int32_t) nSizeNeeded;
 
-               int64_t nAgain = Socket_Value_Into (hSocket, wMethod, aByte, nCapacity);
+               int64_t nAgain = Socket_Value_Into (pSocket, wMethod, aByte, nCapacity);
 
                if (nAgain > 0)
                {
@@ -1289,64 +1230,64 @@ static char* Socket_Value_Get (HSOCKET hSocket, uint16_t wMethod)
    return sResult;
 }
 
-static bool Socket_Issue (HSOCKET hSocket, uint16_t wMethod, const uint8_t* aByte, int32_t nSize)
+static bool Socket_Issue (HSOCKET pSocket, uint16_t wMethod, const uint8_t* aByte, int32_t nSize)
 {
    SNEEZE_PACKET Packet;
 
    Packet_New         (&Packet, kSNEEZE_ABI_TYPE_NETWORK, wMethod);
-   Packet_Write_Qword (&Packet, hSocket);
+   Packet_Write_Qword (&Packet, pSocket);
    Packet_Write_Bytes (&Packet, aByte, nSize);
 
    return Packet_Send (&Packet) != 0;
 }
 
-bool Socket_Send_Text (HSOCKET hSocket, const char* sText)
+bool Socket_Send_Text (HSOCKET pSocket, const char* sText)
 {
-   return Socket_Issue (hSocket, kSNEEZE_ABI_METHOD_NETWORK_SOCKET_SEND_TEXT, (const uint8_t*) sText, (sText != NULL) ? (int32_t) strlen (sText) : 0);
+   return Socket_Issue (pSocket, kSNEEZE_ABI_METHOD_NETWORK_SOCKET_SEND_TEXT, (const uint8_t*) sText, (sText != NULL) ? (int32_t) strlen (sText) : 0);
 }
 
-bool Socket_Send_Bytes (HSOCKET hSocket, const uint8_t* aByte, int32_t nSize)
+bool Socket_Send_Bytes (HSOCKET pSocket, const uint8_t* aByte, int32_t nSize)
 {
-   return Socket_Issue (hSocket, kSNEEZE_ABI_METHOD_NETWORK_SOCKET_SEND_BINARY, aByte, nSize);
+   return Socket_Issue (pSocket, kSNEEZE_ABI_METHOD_NETWORK_SOCKET_SEND_BINARY, aByte, nSize);
 }
 
-bool Socket_Close (HSOCKET hSocket, int32_t wCode, const char* sReason)
+bool Socket_Close (HSOCKET pSocket, int32_t nCode, const char* sReason)
 {
    SNEEZE_PACKET Packet;
 
    Packet_New          (&Packet, kSNEEZE_ABI_TYPE_NETWORK, kSNEEZE_ABI_METHOD_NETWORK_SOCKET_CLOSE);
-   Packet_Write_Qword  (&Packet, hSocket);
-   Packet_Write_Number (&Packet, wCode);
+   Packet_Write_Qword  (&Packet, pSocket);
+   Packet_Write_Number (&Packet, nCode);
    Packet_Write_Text   (&Packet, sReason);
 
    return Packet_Send (&Packet) != 0;
 }
 
-bool Socket_Free (HSOCKET hSocket)
+bool Socket_Free (HSOCKET pSocket)
 {
-   return Socket_Scalar (hSocket, kSNEEZE_ABI_METHOD_NETWORK_SOCKET_FREE) != 0;
+   return Socket_Scalar (pSocket, kSNEEZE_ABI_METHOD_NETWORK_SOCKET_FREE) != 0;
 }
 
-enum eSNEEZE_ABI_SOCKET_STATE Socket_State (HSOCKET hSocket)
+enum eSNEEZE_ABI_SOCKET_STATE Socket_State (HSOCKET pSocket)
 {
-   return (enum eSNEEZE_ABI_SOCKET_STATE) Socket_Scalar (hSocket, kSNEEZE_ABI_METHOD_NETWORK_SOCKET_STATE);
+   return (enum eSNEEZE_ABI_SOCKET_STATE) Socket_Scalar (pSocket, kSNEEZE_ABI_METHOD_NETWORK_SOCKET_STATE);
 }
 
-int64_t Socket_Buffered (HSOCKET hSocket) { return Socket_Scalar (hSocket, kSNEEZE_ABI_METHOD_NETWORK_SOCKET_BUFFERED); }
-bool    Socket_IsValid  (HSOCKET hSocket) { return hSocket != 0; }
+int64_t Socket_Buffered (HSOCKET pSocket) { return Socket_Scalar (pSocket, kSNEEZE_ABI_METHOD_NETWORK_SOCKET_BUFFERED); }
+bool    Socket_IsValid  (HSOCKET pSocket) { return pSocket != 0; }
 
-char* Socket_Url      (HSOCKET hSocket) { return Socket_Value_Get (hSocket, kSNEEZE_ABI_METHOD_NETWORK_SOCKET_URL); }
-char* Socket_Protocol (HSOCKET hSocket) { return Socket_Value_Get (hSocket, kSNEEZE_ABI_METHOD_NETWORK_SOCKET_PROTOCOL); }
-char* Socket_Error    (HSOCKET hSocket) { return Socket_Value_Get (hSocket, kSNEEZE_ABI_METHOD_NETWORK_SOCKET_ERROR); }
+char* Socket_Url      (HSOCKET pSocket) { return Socket_Value_Get (pSocket, kSNEEZE_ABI_METHOD_NETWORK_SOCKET_URL); }
+char* Socket_Protocol (HSOCKET pSocket) { return Socket_Value_Get (pSocket, kSNEEZE_ABI_METHOD_NETWORK_SOCKET_PROTOCOL); }
+char* Socket_Error    (HSOCKET pSocket) { return Socket_Value_Get (pSocket, kSNEEZE_ABI_METHOD_NETWORK_SOCKET_ERROR); }
 
 // A message is only taken once it has somewhere to fit, so the size query first
 // is not merely an optimization - it is what keeps a message that would not fit
 // from being consumed and lost.
-uint8_t* Socket_Recv (HSOCKET hSocket, int32_t* pnSize)
+uint8_t* Socket_Recv (HSOCKET pSocket, int32_t* pnSize)
 {
    uint8_t* aResult = NULL;
    int32_t  nSize   = 0;
-   int64_t  nNeeded = Socket_Value_Into (hSocket, kSNEEZE_ABI_METHOD_NETWORK_SOCKET_RECV, NULL, 0);
+   int64_t  nNeeded = Socket_Value_Into (pSocket, kSNEEZE_ABI_METHOD_NETWORK_SOCKET_RECV, NULL, 0);
 
    if (nNeeded > 0)
    {
@@ -1354,7 +1295,7 @@ uint8_t* Socket_Recv (HSOCKET hSocket, int32_t* pnSize)
 
       if (aByte != NULL)
       {
-         int64_t nRead = Socket_Value_Into (hSocket, kSNEEZE_ABI_METHOD_NETWORK_SOCKET_RECV, aByte, (int32_t) nNeeded);
+         int64_t nRead = Socket_Value_Into (pSocket, kSNEEZE_ABI_METHOD_NETWORK_SOCKET_RECV, aByte, (int32_t) nNeeded);
 
          if (nRead > 0)
          {
@@ -1376,11 +1317,11 @@ uint8_t* Socket_Recv (HSOCKET hSocket, int32_t* pnSize)
    return aResult;
 }
 
-char* Socket_Recv_Text (HSOCKET hSocket)
+char* Socket_Recv_Text (HSOCKET pSocket)
 {
    char*    sResult = NULL;
    int32_t  nSize   = 0;
-   uint8_t* aData   = Socket_Recv (hSocket, &nSize);
+   uint8_t* aData   = Socket_Recv (pSocket, &nSize);
 
    if (aData != NULL)
    {
@@ -1415,28 +1356,28 @@ HIO Network_Io_Open (HOST* pHost, const char* sUrl)
    return (HIO) Packet_Send (&Packet);
 }
 
-static int64_t Io_Scalar (HIO hIo, uint16_t wMethod)
+static int64_t Io_Scalar (HIO pIo, uint16_t wMethod)
 {
    SNEEZE_PACKET Packet;
 
    Packet_New         (&Packet, kSNEEZE_ABI_TYPE_NETWORK, wMethod);
-   Packet_Write_Qword (&Packet, hIo);
+   Packet_Write_Qword (&Packet, pIo);
 
    return Packet_Send (&Packet);
 }
 
-static int64_t Io_Value_Into (HIO hIo, uint16_t wMethod, uint8_t* aByte, int32_t nSize)
+static int64_t Io_Value_Into (HIO pIo, uint16_t wMethod, uint8_t* aByte, int32_t nSize)
 {
    SNEEZE_PACKET Packet;
 
    Packet_New         (&Packet, kSNEEZE_ABI_TYPE_NETWORK, wMethod);
-   Packet_Write_Qword (&Packet, hIo);
+   Packet_Write_Qword (&Packet, pIo);
    Packet_Write_Bytes (&Packet, aByte, nSize);
 
    return Packet_Send (&Packet);
 }
 
-static char* Io_Value_Get (HIO hIo, uint16_t wMethod)
+static char* Io_Value_Get (HIO pIo, uint16_t wMethod)
 {
    char*    sResult   = NULL;
    int32_t  nCapacity = 256;
@@ -1444,7 +1385,7 @@ static char* Io_Value_Get (HIO hIo, uint16_t wMethod)
 
    if (aByte != NULL)
    {
-      int64_t nProbe = Io_Value_Into (hIo, wMethod, aByte, nCapacity);
+      int64_t nProbe = Io_Value_Into (pIo, wMethod, aByte, nCapacity);
 
       if (nProbe > 0)
       {
@@ -1460,7 +1401,7 @@ static char* Io_Value_Get (HIO hIo, uint16_t wMethod)
                aByte     = aLarger;
                nCapacity = (int32_t) nSizeNeeded;
 
-               int64_t nAgain = Io_Value_Into (hIo, wMethod, aByte, nCapacity);
+               int64_t nAgain = Io_Value_Into (pIo, wMethod, aByte, nCapacity);
 
                if (nAgain > 0)
                {
@@ -1497,12 +1438,12 @@ static char* Io_Value_Get (HIO hIo, uint16_t wMethod)
    return sResult;
 }
 
-static bool Io_Issue (HIO hIo, uint16_t wMethod, const char* sEvent, const uint8_t* aByte, int32_t nSize, bool bAck, uint64_t qwParam)
+static bool Io_Issue (HIO pIo, uint16_t wMethod, const char* sEvent, const uint8_t* aByte, int32_t nSize, bool bAck, uint64_t qwParam)
 {
    SNEEZE_PACKET Packet;
 
    Packet_New         (&Packet, kSNEEZE_ABI_TYPE_NETWORK, wMethod);
-   Packet_Write_Qword (&Packet, hIo);
+   Packet_Write_Qword (&Packet, pIo);
    Packet_Write_Text  (&Packet, sEvent);
    Packet_Write_Bytes (&Packet, aByte, nSize);
 
@@ -1514,11 +1455,11 @@ static bool Io_Issue (HIO hIo, uint16_t wMethod, const char* sEvent, const uint8
    return Packet_Send (&Packet) != 0;
 }
 
-static uint8_t* Io_Pop (HIO hIo, uint16_t wMethod, int32_t* pnSize)
+static uint8_t* Io_Pop (HIO pIo, uint16_t wMethod, int32_t* pnSize)
 {
    uint8_t* aResult = NULL;
    int32_t  nSize   = 0;
-   int64_t  nNeeded = Io_Value_Into (hIo, wMethod, NULL, 0);
+   int64_t  nNeeded = Io_Value_Into (pIo, wMethod, NULL, 0);
 
    if (nNeeded > 0)
    {
@@ -1526,7 +1467,7 @@ static uint8_t* Io_Pop (HIO hIo, uint16_t wMethod, int32_t* pnSize)
 
       if (aByte != NULL)
       {
-         int64_t nRead = Io_Value_Into (hIo, wMethod, aByte, (int32_t) nNeeded);
+         int64_t nRead = Io_Value_Into (pIo, wMethod, aByte, (int32_t) nNeeded);
 
          if (nRead > 0)
          {
@@ -1548,11 +1489,11 @@ static uint8_t* Io_Pop (HIO hIo, uint16_t wMethod, int32_t* pnSize)
    return aResult;
 }
 
-static char* Io_Pop_Text (HIO hIo, uint16_t wMethod)
+static char* Io_Pop_Text (HIO pIo, uint16_t wMethod)
 {
    char*    sResult = NULL;
    int32_t  nSize   = 0;
-   uint8_t* aData   = Io_Pop (hIo, wMethod, &nSize);
+   uint8_t* aData   = Io_Pop (pIo, wMethod, &nSize);
 
    if (aData != NULL)
    {
@@ -1571,64 +1512,64 @@ static char* Io_Pop_Text (HIO hIo, uint16_t wMethod)
    return sResult;
 }
 
-bool Io_Emit_Text (HIO hIo, const char* sEvent, const char* sText)
+bool Io_Emit_Text (HIO pIo, const char* sEvent, const char* sText)
 {
-   return Io_Issue (hIo, kSNEEZE_ABI_METHOD_NETWORK_IO_EMIT_TEXT, sEvent, (const uint8_t*) sText, (sText != NULL) ? (int32_t) strlen (sText) : 0, false, 0);
+   return Io_Issue (pIo, kSNEEZE_ABI_METHOD_NETWORK_IO_EMIT_TEXT, sEvent, (const uint8_t*) sText, (sText != NULL) ? (int32_t) strlen (sText) : 0, false, 0);
 }
 
-bool Io_Emit_Bytes (HIO hIo, const char* sEvent, const uint8_t* aByte, int32_t nSize)
+bool Io_Emit_Bytes (HIO pIo, const char* sEvent, const uint8_t* aByte, int32_t nSize)
 {
-   return Io_Issue (hIo, kSNEEZE_ABI_METHOD_NETWORK_IO_EMIT_BINARY, sEvent, aByte, nSize, false, 0);
+   return Io_Issue (pIo, kSNEEZE_ABI_METHOD_NETWORK_IO_EMIT_BINARY, sEvent, aByte, nSize, false, 0);
 }
 
-bool Io_Emit_Text_Ex (HIO hIo, const char* sEvent, const char* sText, uint64_t qwParam)
+bool Io_Emit_Text_Ex (HIO pIo, const char* sEvent, const char* sText, uint64_t qwParam)
 {
-   return Io_Issue (hIo, kSNEEZE_ABI_METHOD_NETWORK_IO_EMIT_TEXT_EX, sEvent, (const uint8_t*) sText, (sText != NULL) ? (int32_t) strlen (sText) : 0, true, qwParam);
+   return Io_Issue (pIo, kSNEEZE_ABI_METHOD_NETWORK_IO_EMIT_TEXT_EX, sEvent, (const uint8_t*) sText, (sText != NULL) ? (int32_t) strlen (sText) : 0, true, qwParam);
 }
 
-bool Io_Emit_Bytes_Ex (HIO hIo, const char* sEvent, const uint8_t* aByte, int32_t nSize, uint64_t qwParam)
+bool Io_Emit_Bytes_Ex (HIO pIo, const char* sEvent, const uint8_t* aByte, int32_t nSize, uint64_t qwParam)
 {
-   return Io_Issue (hIo, kSNEEZE_ABI_METHOD_NETWORK_IO_EMIT_BINARY_EX, sEvent, aByte, nSize, true, qwParam);
+   return Io_Issue (pIo, kSNEEZE_ABI_METHOD_NETWORK_IO_EMIT_BINARY_EX, sEvent, aByte, nSize, true, qwParam);
 }
 
-bool Io_Close (HIO hIo)
+bool Io_Close (HIO pIo)
 {
-   return Io_Scalar (hIo, kSNEEZE_ABI_METHOD_NETWORK_IO_CLOSE) != 0;
+   return Io_Scalar (pIo, kSNEEZE_ABI_METHOD_NETWORK_IO_CLOSE) != 0;
 }
 
-bool Io_Free (HIO hIo)
+bool Io_Free (HIO pIo)
 {
-   return Io_Scalar (hIo, kSNEEZE_ABI_METHOD_NETWORK_IO_FREE) != 0;
+   return Io_Scalar (pIo, kSNEEZE_ABI_METHOD_NETWORK_IO_FREE) != 0;
 }
 
-enum eSNEEZE_ABI_IO_STATE Io_State (HIO hIo)
+enum eSNEEZE_ABI_IO_STATE Io_State (HIO pIo)
 {
-   return (enum eSNEEZE_ABI_IO_STATE) Io_Scalar (hIo, kSNEEZE_ABI_METHOD_NETWORK_IO_STATE);
+   return (enum eSNEEZE_ABI_IO_STATE) Io_Scalar (pIo, kSNEEZE_ABI_METHOD_NETWORK_IO_STATE);
 }
 
-int64_t Io_Buffered (HIO hIo) { return Io_Scalar (hIo, kSNEEZE_ABI_METHOD_NETWORK_IO_BUFFERED); }
-bool    Io_IsValid  (HIO hIo) { return hIo != 0; }
+int64_t Io_Buffered (HIO pIo) { return Io_Scalar (pIo, kSNEEZE_ABI_METHOD_NETWORK_IO_BUFFERED); }
+bool    Io_IsValid  (HIO pIo) { return pIo != 0; }
 
-char* Io_Url        (HIO hIo) { return Io_Value_Get (hIo, kSNEEZE_ABI_METHOD_NETWORK_IO_URL); }
-char* Io_Error      (HIO hIo) { return Io_Value_Get (hIo, kSNEEZE_ABI_METHOD_NETWORK_IO_ERROR); }
-char* Io_Recv_Event (HIO hIo) { return Io_Value_Get (hIo, kSNEEZE_ABI_METHOD_NETWORK_IO_RECV_EVENT); }
+char* Io_Url        (HIO pIo) { return Io_Value_Get (pIo, kSNEEZE_ABI_METHOD_NETWORK_IO_URL); }
+char* Io_Error      (HIO pIo) { return Io_Value_Get (pIo, kSNEEZE_ABI_METHOD_NETWORK_IO_ERROR); }
+char* Io_Recv_Event (HIO pIo) { return Io_Value_Get (pIo, kSNEEZE_ABI_METHOD_NETWORK_IO_RECV_EVENT); }
 
-uint8_t* Io_Recv (HIO hIo, int32_t* pnSize)
+uint8_t* Io_Recv (HIO pIo, int32_t* pnSize)
 {
-   return Io_Pop (hIo, kSNEEZE_ABI_METHOD_NETWORK_IO_RECV, pnSize);
+   return Io_Pop (pIo, kSNEEZE_ABI_METHOD_NETWORK_IO_RECV, pnSize);
 }
 
-char* Io_Recv_Text (HIO hIo)
+char* Io_Recv_Text (HIO pIo)
 {
-   return Io_Pop_Text (hIo, kSNEEZE_ABI_METHOD_NETWORK_IO_RECV);
+   return Io_Pop_Text (pIo, kSNEEZE_ABI_METHOD_NETWORK_IO_RECV);
 }
 
-uint8_t* Io_Recv_Ack (HIO hIo, int32_t* pnSize)
+uint8_t* Io_Recv_Ack (HIO pIo, int32_t* pnSize)
 {
-   return Io_Pop (hIo, kSNEEZE_ABI_METHOD_NETWORK_IO_RECV_ACK, pnSize);
+   return Io_Pop (pIo, kSNEEZE_ABI_METHOD_NETWORK_IO_RECV_ACK, pnSize);
 }
 
-char* Io_Recv_Ack_Text (HIO hIo)
+char* Io_Recv_Ack_Text (HIO pIo)
 {
-   return Io_Pop_Text (hIo, kSNEEZE_ABI_METHOD_NETWORK_IO_RECV_ACK);
+   return Io_Pop_Text (pIo, kSNEEZE_ABI_METHOD_NETWORK_IO_RECV_ACK);
 }
