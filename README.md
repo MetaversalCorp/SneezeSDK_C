@@ -246,8 +246,9 @@ make SNEEZE_ABI_INCLUDE=<path-to-SneezeSDK>/include
 ```
 
 The documented, supported path is the direct `emcc` command above. The
-`Makefile` is a convenience and its `EXAMPLE` variable may not point at the
-example you want.
+`Makefile` is a convenience that builds `examples/cstool/src/module.c`; to
+build another module, pass its source as `EXAMPLE`
+(`make EXAMPLE=path/to/module.c`).
 
 ---
 

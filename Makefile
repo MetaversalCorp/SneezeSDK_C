@@ -49,7 +49,7 @@ SRC := src/sneeze_ffi.c        \
        src/sneeze_moment.c     \
        src/sneeze_instance.c
 
-EXAMPLE := example/module.c
+EXAMPLE := examples/cstool/src/module.c
 BUILD   := build
 TARGET  := $(BUILD)/module.wasm
 
