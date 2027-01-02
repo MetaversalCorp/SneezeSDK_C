@@ -135,6 +135,26 @@ void Instance_Io_Failed   (HOST* pHost, HIO pIo);
 void Instance_Io_Closed   (HOST* pHost, HIO pIo, int32_t nCode, bool bClean);
 void Instance_Io_Acked    (HOST* pHost, HIO pIo, uint64_t qwParam, int64_t nSize);
 
+// The user searched, from inside a fabric that called Search_Register and that
+// they have picked. Answer with any number of Search_Result calls and then
+// Search_Done, here or later. Instance_Search_Cancel says nobody is waiting for
+// that query any more. Instance_Search_Action is one of the module's own actions,
+// clicked on one of its results: sId is the action's and sData the result's.
+// The strings are freed when the hook returns. Weak defaults: ignore.
+void Instance_Search_Query    (HOST* pHost, uint64_t twQueryIx, enum eSNEEZE_ABI_SEARCH_STAGE eStage, const char* sText);
+void Instance_Search_Cancel   (HOST* pHost, uint64_t twQueryIx);
+void Instance_Search_Action   (HOST* pHost, const char* sId, const char* sData);
+
+// The fabric has called Copresence_Register, and has gained or lost the browser's
+// attention, or the user has worked one of its controls: sId is the control's and
+// sJson what it is now set to, or "null" for a button. It is also told as each of its
+// windows opens and closes: sId is the window's name and sJson "true" or "false". The
+// strings are freed when the hook returns. Instance_Copresence_Sound says whether the
+// service took what Copresence_Sound returned twSoundIx for. Weak defaults: ignore.
+void Instance_Copresence_Focus (HOST* pHost, bool bFocus);
+void Instance_Copresence_Event (HOST* pHost, const char* sId, const char* sJson);
+void Instance_Copresence_Sound (HOST* pHost, uint64_t twSoundIx, bool bAccepted);
+
 #ifdef TEMPORARY_DIGIT_KEYS
 // TEMPORARY: digit key 0..9 pressed in the host viewport. Weak default: ignore.
 void Instance_Key (HOST* pHost, int nDigit);
@@ -192,6 +212,60 @@ char* Data_Get (HOST* pHost, const char* sPath);
 
 bool  Services_Has (HOST* pHost, const char* sName);
 char* Services_Get (HOST* pHost, const char* sName);
+
+// ---------------------------------------------------------------------------
+// SEARCH - answering what the user types in the browser's search box.
+// sPlaceholder shows in the empty box (NULL or "" for none); the name and icon
+// shown are those of the fabric's Application block. sJson is one group of
+// results:
+//
+//    { "sType": "place", "Item": [ { "sTitle": "Mars", "sNote": "Planet" } ] }
+//
+// sneeze_abi.h has every key. When an answer will take a while, say so first, and
+// the browser shows that it is waiting for one:
+//
+//    { "sType": "answer", "bPending": true, "Item": [] }
+//
+// The next group of that type without bPending ends it, even an empty one.
+//
+// Search_Result returns false when the JSON is malformed or the query is no longer the current one. Call Search_Done once
+// for each query; with no result before it, it says the query is not for this
+// fabric.
+// ---------------------------------------------------------------------------
+
+bool Search_Register   (HOST* pHost, const char* sPlaceholder);
+bool Search_Unregister (HOST* pHost);
+bool Search_Result     (HOST* pHost, uint64_t twQueryIx, const char* sJson);
+bool Search_Done       (HOST* pHost, uint64_t twQueryIx);
+
+// ---------------------------------------------------------------------------
+// COPRESENCE - a fabric that brings people together. sJson is what it puts in the
+// browser's quick menu, and the windows that opens:
+//
+//    {
+//       "Control": [ { "sKind": "button", "sLabel": "Sound", "sAct": "open:sound" } ],
+//       "Window":
+//       {
+//          "sound":
+//          {
+//             "sTitle": "Sound",
+//             "Page": [ { "sTitle": "Voices", "Control": [ { "sKind": "switch", "sId": "clear", "sLabel": "Clearer voices" } ] } ]
+//          }
+//       }
+//    }
+//
+// sneeze_abi.h has every kind of control. Register again to replace it all, and
+// Copresence_Value to set some of the controls: { "clear": true }.
+// Copresence_Sound is how the user is to hear everyone else: numbers by name, for
+// the service that carries the fabric's voices. It returns a twSoundIx, which
+// Instance_Copresence_Sound then answers. All three return false, or 0, when the JSON
+// is not right, and the console says why.
+// ---------------------------------------------------------------------------
+
+bool     Copresence_Register   (HOST* pHost, const char* sJson);
+bool     Copresence_Unregister (HOST* pHost);
+bool     Copresence_Value      (HOST* pHost, const char* sJson);
+uint64_t Copresence_Sound      (HOST* pHost, const char* sJson);
 
 // ---------------------------------------------------------------------------
 // MAPOBJECT builder - fill one in guest memory, then hand it to Fabric_Node_Root

@@ -859,6 +859,94 @@ bool Timer_Clear (HOST* pHost, uint64_t twTimerIx)
 }
 
 // ---------------------------------------------------------------------------
+// SEARCH - the fabric's answers to the browser's search box.
+// ---------------------------------------------------------------------------
+
+bool Search_Register (HOST* pHost, const char* sPlaceholder)
+{
+   SNEEZE_PACKET Packet;
+
+   Packet_New         (&Packet, kSNEEZE_ABI_TYPE_SEARCH, kSNEEZE_ABI_METHOD_SEARCH_REGISTER);
+   Packet_Write_Qword (&Packet, pHost->twFabricIx);
+   Packet_Write_Text  (&Packet, (sPlaceholder != NULL) ? sPlaceholder : "");
+
+   return Packet_Send (&Packet) != 0;
+}
+
+bool Search_Unregister (HOST* pHost)
+{
+   SNEEZE_PACKET Packet;
+
+   Packet_New         (&Packet, kSNEEZE_ABI_TYPE_SEARCH, kSNEEZE_ABI_METHOD_SEARCH_UNREGISTER);
+   Packet_Write_Qword (&Packet, pHost->twFabricIx);
+
+   return Packet_Send (&Packet) != 0;
+}
+
+bool Search_Result (HOST* pHost, uint64_t twQueryIx, const char* sJson)
+{
+   SNEEZE_PACKET Packet;
+
+   Packet_New         (&Packet, kSNEEZE_ABI_TYPE_SEARCH, kSNEEZE_ABI_METHOD_SEARCH_RESULT);
+   Packet_Write_Qword (&Packet, pHost->twFabricIx);
+   Packet_Write_Qword (&Packet, twQueryIx);
+   Packet_Write_Text  (&Packet, (sJson != NULL) ? sJson : "");
+
+   return Packet_Send (&Packet) != 0;
+}
+
+bool Search_Done (HOST* pHost, uint64_t twQueryIx)
+{
+   SNEEZE_PACKET Packet;
+
+   Packet_New         (&Packet, kSNEEZE_ABI_TYPE_SEARCH, kSNEEZE_ABI_METHOD_SEARCH_DONE);
+   Packet_Write_Qword (&Packet, pHost->twFabricIx);
+   Packet_Write_Qword (&Packet, twQueryIx);
+
+   return Packet_Send (&Packet) != 0;
+}
+
+// ---------------------------------------------------------------------------
+// COPRESENCE - the fabric's part of the browser's quick menu.
+// ---------------------------------------------------------------------------
+
+static int64_t Copresence_Send (HOST* pHost, uint16_t wMethod, const char* sJson)
+{
+   SNEEZE_PACKET Packet;
+
+   Packet_New         (&Packet, kSNEEZE_ABI_TYPE_COPRESENCE, wMethod);
+   Packet_Write_Qword (&Packet, pHost->twFabricIx);
+   Packet_Write_Text  (&Packet, (sJson != NULL) ? sJson : "");
+
+   return Packet_Send (&Packet);
+}
+
+bool Copresence_Register (HOST* pHost, const char* sJson)
+{
+   return Copresence_Send (pHost, kSNEEZE_ABI_METHOD_COPRESENCE_REGISTER, sJson) != 0;
+}
+
+bool Copresence_Unregister (HOST* pHost)
+{
+   SNEEZE_PACKET Packet;
+
+   Packet_New         (&Packet, kSNEEZE_ABI_TYPE_COPRESENCE, kSNEEZE_ABI_METHOD_COPRESENCE_UNREGISTER);
+   Packet_Write_Qword (&Packet, pHost->twFabricIx);
+
+   return Packet_Send (&Packet) != 0;
+}
+
+bool Copresence_Value (HOST* pHost, const char* sJson)
+{
+   return Copresence_Send (pHost, kSNEEZE_ABI_METHOD_COPRESENCE_VALUE, sJson) != 0;
+}
+
+uint64_t Copresence_Sound (HOST* pHost, const char* sJson)
+{
+   return (uint64_t) Copresence_Send (pHost, kSNEEZE_ABI_METHOD_COPRESENCE_SOUND, sJson);
+}
+
+// ---------------------------------------------------------------------------
 // NETWORK - the fabric's window onto the network. Open hands back an HREQUEST
 // (0 = refused); the URL is resolved host-side against the fabric's own URL.
 // ---------------------------------------------------------------------------

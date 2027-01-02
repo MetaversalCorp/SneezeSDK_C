@@ -226,6 +226,47 @@ __attribute__ ((weak)) void Instance_Io_Acked (HOST* pHost, HIO pIo, uint64_t qw
    (void) nSize;
 }
 
+__attribute__ ((weak)) void Instance_Search_Query (HOST* pHost, uint64_t twQueryIx, enum eSNEEZE_ABI_SEARCH_STAGE eStage, const char* sText)
+{
+   (void) eStage;
+   (void) sText;
+
+   Search_Done (pHost, twQueryIx);
+}
+
+__attribute__ ((weak)) void Instance_Search_Cancel (HOST* pHost, uint64_t twQueryIx)
+{
+   (void) pHost;
+   (void) twQueryIx;
+}
+
+__attribute__ ((weak)) void Instance_Search_Action (HOST* pHost, const char* sId, const char* sData)
+{
+   (void) pHost;
+   (void) sId;
+   (void) sData;
+}
+
+__attribute__ ((weak)) void Instance_Copresence_Focus (HOST* pHost, bool bFocus)
+{
+   (void) pHost;
+   (void) bFocus;
+}
+
+__attribute__ ((weak)) void Instance_Copresence_Event (HOST* pHost, const char* sId, const char* sJson)
+{
+   (void) pHost;
+   (void) sId;
+   (void) sJson;
+}
+
+__attribute__ ((weak)) void Instance_Copresence_Sound (HOST* pHost, uint64_t twSoundIx, bool bAccepted)
+{
+   (void) pHost;
+   (void) twSoundIx;
+   (void) bAccepted;
+}
+
 #ifdef TEMPORARY_DIGIT_KEYS
 __attribute__ ((weak)) void Instance_Key (HOST* pHost, int nDigit)
 {
@@ -263,6 +304,103 @@ void Sneeze_Export_Free (int32_t nOffset, int32_t nSize)
    if (nOffset != 0)
    {
       free ((void*) (uintptr_t) (uint32_t) nOffset);
+   }
+}
+
+// A NUL-terminated copy of a packet's text, or NULL when the packet is too short
+// to hold it. The caller frees it.
+static char* Packet_Text (const uint8_t* aByte, uint64_t nSize, uint64_t nOffset, uint64_t nLength)
+{
+   char* sResult = NULL;
+
+   if (nOffset <= nSize  &&  nLength <= nSize - nOffset)
+   {
+      sResult = (char*) malloc ((size_t) nLength + 1);
+
+      if (sResult != NULL)
+      {
+         memcpy (sResult, aByte + nOffset, (size_t) nLength);
+         sResult[nLength] = '\0';
+      }
+   }
+
+   return sResult;
+}
+
+static void Notify_Search (uint16_t wMethod, const uint8_t* aPayload, uint64_t nSize)
+{
+   uint64_t aqwField[4] = { 0, 0, 0, 0 };
+   uint64_t nField      = (wMethod == kSNEEZE_ABI_METHOD_SEARCH_QUERY) ? 4 : (wMethod == kSNEEZE_ABI_METHOD_SEARCH_ACTION) ? 3 : 2;
+
+   if (nSize >= nField * 8)
+   {
+      memcpy (aqwField, aPayload, (size_t) nField * 8);
+
+      HOST* pHost = Host_Find (aqwField[0]);
+
+      if (pHost != NULL  &&  wMethod == kSNEEZE_ABI_METHOD_SEARCH_QUERY)
+      {
+         char* sText = Packet_Text (aPayload, nSize, 32, aqwField[3]);
+
+         if (sText != NULL)
+         {
+            Instance_Search_Query (pHost, aqwField[1], (enum eSNEEZE_ABI_SEARCH_STAGE) aqwField[2], sText);
+         }
+
+         free (sText);
+      }
+      else if (pHost != NULL  &&  wMethod == kSNEEZE_ABI_METHOD_SEARCH_CANCEL)
+      {
+         Instance_Search_Cancel (pHost, aqwField[1]);
+      }
+      else if (pHost != NULL  &&  wMethod == kSNEEZE_ABI_METHOD_SEARCH_ACTION)
+      {
+         char* sId   = Packet_Text (aPayload, nSize, 24, aqwField[1]);
+         char* sData = (sId != NULL) ? Packet_Text (aPayload, nSize, 24 + aqwField[1], aqwField[2]) : NULL;
+
+         if (sData != NULL)
+         {
+            Instance_Search_Action (pHost, sId, sData);
+         }
+
+         free (sData);
+         free (sId);
+      }
+   }
+}
+
+static void Notify_Copresence (uint16_t wMethod, const uint8_t* aPayload, uint64_t nSize)
+{
+   uint64_t aqwField[3] = { 0, 0, 0 };
+   uint64_t nField      = (wMethod == kSNEEZE_ABI_METHOD_COPRESENCE_FOCUS) ? 2 : 3;
+
+   if (nSize >= nField * 8)
+   {
+      memcpy (aqwField, aPayload, (size_t) nField * 8);
+
+      HOST* pHost = Host_Find (aqwField[0]);
+
+      if (pHost != NULL  &&  wMethod == kSNEEZE_ABI_METHOD_COPRESENCE_FOCUS)
+      {
+         Instance_Copresence_Focus (pHost, aqwField[1] != 0);
+      }
+      else if (pHost != NULL  &&  wMethod == kSNEEZE_ABI_METHOD_COPRESENCE_SOUND_RESULT)
+      {
+         Instance_Copresence_Sound (pHost, aqwField[1], aqwField[2] != 0);
+      }
+      else if (pHost != NULL  &&  wMethod == kSNEEZE_ABI_METHOD_COPRESENCE_EVENT)
+      {
+         char* sId   = Packet_Text (aPayload, nSize, 24, aqwField[1]);
+         char* sJson = (sId != NULL) ? Packet_Text (aPayload, nSize, 24 + aqwField[1], aqwField[2]) : NULL;
+
+         if (sJson != NULL)
+         {
+            Instance_Copresence_Event (pHost, sId, sJson);
+         }
+
+         free (sJson);
+         free (sId);
+      }
    }
 }
 
@@ -322,6 +460,14 @@ int64_t Sneeze_Export_Notify (int32_t nOffset, int32_t nSize)
          }
       }
 #endif
+      else if (wType == kSNEEZE_ABI_TYPE_SEARCH)
+      {
+         Notify_Search (wMethod, aByte + 8, (uint64_t) nSize - 8);
+      }
+      else if (wType == kSNEEZE_ABI_TYPE_COPRESENCE)
+      {
+         Notify_Copresence (wMethod, aByte + 8, (uint64_t) nSize - 8);
+      }
       else if (wType == kSNEEZE_ABI_TYPE_NETWORK  &&  wMethod == kSNEEZE_ABI_METHOD_NETWORK_REQUEST_COMPLETED  &&  nSize >= 8 + 32)
       {
          const uint8_t* aPayload    = aByte + 8;
